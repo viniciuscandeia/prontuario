@@ -271,7 +271,18 @@ export default function Painel() {
                   })
                   .filter((x) => semEvolucaoRecente(x.dias))
                   .sort((a, b) => b.dias - a.dias)
-                if (!quedas.length && !sem.length) return null
+                // Sessões passadas sem presença marcada ficam fora do percentual; avisa sem alarde.
+                const idsAtivos = new Set(ativos.map((p) => p.id))
+                const naoInf = (freq.data ?? []).filter((f) => idsAtivos.has(f.paciente_id)).reduce((t, f) => t + f.nao_informadas, 0)
+                const avisoNaoInf = naoInf > 0 && (
+                  <p className="hint att-hint">
+                    {naoInf === 1 ? '1 sessão passada está' : `${naoInf} sessões passadas estão`} sem presença marcada e não entram na frequência.{' '}
+                    <button type="button" className="btn btn-text cell-link" onClick={() => navigate('/agenda')}>
+                      Marcar na agenda
+                    </button>
+                  </p>
+                )
+                if (!quedas.length && !sem.length) return avisoNaoInf || null
                 return (
                   <section className="section" aria-labelledby="att-t">
                     <h2 className="h3" id="att-t">
@@ -328,6 +339,7 @@ export default function Painel() {
                         </ul>
                       </>
                     )}
+                    {avisoNaoInf}
                   </section>
                 )
               }}
