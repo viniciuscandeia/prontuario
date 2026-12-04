@@ -192,6 +192,10 @@ Cada tela cobre carregando, vazio, erro e parcial, em WCAG 2.2 AA.
 - E-mail da admin para o bootstrap.
 
 ## Portão antes de dado real
+- **MCP do Supabase removido do `.mcp.json`** (ou trocado por `read_only=true` num projeto de teste). Nenhuma IA consulta tabelas clínicas de produção.
+- Regra escrita de uso do painel Supabase: Owners com 2FA na conta Supabase; acesso ao SQL/Table Editor só em incidente, registrado.
+- Procedimento de saída de terapeuta: quem assume os pacientes (transferência por SQL auditado) e guarda do prontuário.
+- Procedimento de recuperação de senha validado (código por e-mail com SMTP próprio).
 - Projeto transferido para a organização da psicóloga.
 - Teste de restauração do backup feito.
 - Backup do Storage (fotos).

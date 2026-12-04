@@ -41,9 +41,26 @@ and terapeuta_id = (select auth.uid())
 ```
 Admin **não** enxerga pacientes de outras terapeutas. Admin só tem poder extra em `convite` e `membro`.
 
-Grants: `grant select, insert, update, delete on <tabela> to authenticated` só nas tabelas listadas
-como graváveis; `alter default privileges ... revoke execute on functions from public`;
+Grants: por tabela, só o que a seção da tabela permite (ver "Permissões por tabela" abaixo); `alter default privileges ... revoke execute on functions from public`;
 `grant execute` dos hooks a `supabase_auth_admin`.
+
+## Permissões por tabela (grants a `authenticated`)
+Prontuário é registro clínico: **não se apaga e não se reescreve em silêncio.**
+
+| tabela | select | insert | update | delete |
+|---|---|---|---|---|
+| paciente, responsavel, objetivo, sessao, acompanhamento | ✔ | ✔ | ✔ | — |
+| evolucao | ✔ | ✔ | só nas 24 h após `criado_em` (política) | — |
+| evolucao_objetivo | ✔ | ✔ | — | só nas 24 h da evolução |
+| aplicacao, aplicacao_dominio | ✔ | via RPC | — | — |
+| consentimento | ✔ | ✔ | só coluna `revogado_em` (grant por coluna) | — |
+| rascunho_evolucao | ✔ | ✔ | ✔ | ✔ |
+| convite (admin) | ✔ | ✔ | — | ✔ |
+| membro | ✔ | — | ver seção | — |
+| clinica, instrumento, views | ✔ | — | — | — |
+
+Erro de evolução após 24 h ou de aplicação: **retificação** = nova linha com `retifica_id` apontando a original;
+a UI mostra a mais recente e marca "retificada em dd/mm".
 
 ## Tabelas
 
@@ -175,10 +192,12 @@ intervencoes  text null              -- "Intervenções e observações clínica
 humor         smallint null ck between 1 and 5
 risco         smallint not null ck between 0 and 2   -- 0 nenhum, 1 atenção, 2 ação necessária
 combinados    text null
+retifica_id   uuid null fk evolucao on delete restrict   -- esta linha corrige outra
 ck_evolucao_risco_combinados check (risco <> 2 or btrim(coalesce(combinados,'')) <> '')
 criado_em, atualizado_em
 ix (paciente_id, data desc)
 ```
+Política de update: `criado_em > now() - interval '24 hours'` (além do escopo).
 Ao inserir com `sessao_id`, trigger muda `sessao.status` de `agendada` → `realizada`.
 
 ### evolucao_objetivo  *(escopo)*
@@ -227,6 +246,7 @@ data         date not null default current_date
 pontuacao    smallint not null ck >= 0          -- trigger valida <= instrumento.maximo
 item9        smallint null ck between 0 and 3   -- trigger: obrigatório se PHQ-A, nulo caso contrário
 foto_path    text null                          -- chave no bucket aplicacao-foto
+retifica_id  uuid null fk aplicacao on delete restrict
 criado_em
 ix (paciente_id, instrumento_codigo, data)
 ```
@@ -265,7 +285,9 @@ usuario_id   uuid null
 em           timestamptz not null default now()
 campos       text[] not null default '{}'   -- nomes das colunas alteradas; NUNCA valores
 ```
-Trigger `private.auditar()` (security definer, `search_path = ''`) em todas as tabelas clínicas.
+Trigger `private.auditar()` (security definer, `search_path = ''`) em todas as tabelas com escopo,
+**exceto `rascunho_evolucao`** (rascunho é efêmero; auditar cada autosave seria ruído).
+Leitura não é auditada (limitação aceita: PostgREST não dá gancho barato de select).
 
 ## Views (`with (security_invoker = true)`, select para authenticated)
 
@@ -288,8 +310,9 @@ Regra: `upper(periodo) <= now()` e `status in ('agendada','realizada')` e sem `e
 |---|---|
 | paciente_id | uuid |
 | semana | date (segunda) |
-| previstas | int (status ≠ cancelada, já passadas) |
-| presentes | int (status = realizada ou com evolução) |
+| previstas | int — sessões passadas com presença **informada**: status in (realizada, falta, falta_sem_aviso) ou com evolução |
+| presentes | int — status = realizada ou com evolução |
+| nao_informadas | int — passadas, status = agendada e sem evolução (fora do denominador) |
 | percentual | int 0–100 null (null se previstas = 0) |
 
 Front calcula "frequência em queda" (média 4 últimas − 4 anteriores ≤ −15) e "sem evolução ≥ 7 dias".
@@ -297,11 +320,35 @@ Front calcula "frequência em queda" (média 4 últimas − 4 anteriores ≤ −
 ## RPCs (`security invoker`, em `public`, `grant execute to authenticated`)
 | função | faz |
 |---|---|
-| `criar_paciente(p jsonb) returns uuid` | paciente + responsável principal + consentimento 'tratamento' na mesma transação |
-| `agendar_sessoes(p jsonb, semanas int default 1) returns setof uuid` | cria 1..N sessões semanais; falha inteira se alguma sobrepõe |
-| `registrar_aplicacao(p jsonb) returns uuid` | aplicacao + aplicacao_dominio (soma para Socially Savvy) |
+Parâmetros nomeados e tipados (sem `jsonb` de entrada), para o tipo gerado servir ao front.
+Chamada: `supabase.rpc('<nome>', { p_...: ... })`.
 
-Formato dos `jsonb` fica definido pela sessão de banco no comentário da função e no tipo gerado.
+```sql
+criar_paciente(
+  p_nome text, p_nascimento date, p_escola text, p_queixa text,
+  p_resp_nome text, p_resp_parentesco text, p_resp_telefone text,
+  p_consent_versao text, p_consent_canal text,           -- consentimento 'tratamento' do responsável
+  p_consent_foto boolean default false                   -- true cria também 'registro_foto'
+) returns uuid                                           -- id do paciente; tudo na mesma transação
+
+agendar_sessoes(
+  p_paciente_id uuid, p_data date, p_inicio time,
+  p_duracao_min smallint default 50, p_tipo text default 'crianca',
+  p_nota text default null, p_semanas smallint default 1  -- 1..26; mesma hora, +7 dias cada
+) returns setof uuid                                     -- falha inteira (23P01) se alguma sobrepõe
+
+registrar_aplicacao(
+  p_paciente_id uuid, p_instrumento_codigo text, p_data date,
+  p_pontuacao smallint default null,                     -- obrigatório se o instrumento não tem domínios
+  p_item9 smallint default null,                         -- obrigatório se PHQ-A
+  p_dominios smallint[] default null,                    -- contagens na ordem de instrumento.dominios
+  p_foto_path text default null,
+  p_retifica_id uuid default null
+) returns uuid
+-- Com domínios: pontuacao = soma(p_dominios); ignora p_pontuacao.
+-- Com p_foto_path: exige consentimento 'registro_foto' ativo (revogado_em is null)
+--   para o paciente; senão P0001 "Sem consentimento do responsável para registrar foto."
+```
 
 ## Storage
 - Bucket `aplicacao-foto`: privado, 5 MB, `image/jpeg, image/png, image/webp`.
