@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Campo, ErroCampo, focar } from '../componentes/Campo'
 import { useAviso } from '../componentes/Toast'
@@ -16,6 +16,10 @@ export function Recuperar() {
   const [codigo, setCodigo] = useState('')
   const [erro, setErro] = useState<{ email?: string; codigo?: string; form?: string }>({})
   const [ocupado, setOcupado] = useState(false)
+  // Depois do await o formulário troca; foca o código só quando ele já está na tela.
+  useEffect(() => {
+    if (enviado) document.getElementById('r-codigo')?.focus()
+  }, [enviado])
 
   async function pedir(e: FormEvent) {
     e.preventDefault()
@@ -30,7 +34,6 @@ export function Recuperar() {
       await api.auth.pedirRecuperacao(email)
       setErro({})
       setEnviado(true)
-      focar('r-codigo')
     } catch (err) {
       setErro({ form: traduzirErroAuth(err) })
     } finally {

@@ -32,8 +32,9 @@ export function App() {
               <Route path="/entrar" element={<Entrar />} />
               <Route path="/cadastro" element={<Cadastro />} />
               <Route path="/confirmar" element={<ConfirmarCadastro />} />
-              <Route path="/recuperar" element={<Recuperar />} />
             </Route>
+            {/* Fora do SoDeslogado: o código abre sessão e o SoDeslogado mandaria ao Painel antes da nova senha. */}
+            <Route path="/recuperar" element={<Recuperar />} />
             <Route element={<Guarda />}>
               <Route path="/nova-senha" element={<NovaSenha />} />
               <Route element={<Shell />}>
