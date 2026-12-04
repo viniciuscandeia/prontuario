@@ -1,17 +1,16 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Campo, ErroCampo, focar } from '../componentes/Campo'
 import { api } from '../lib/api'
-import { primeiroErro, SENHA_MIN, traduzirErroAuth, validarCadastro, validarCodigo, validarEmail, validarSenha, type Erros } from '../lib/regras'
+import { primeiroErro, SENHA_MIN, traduzirErroAuth, validarCadastro, type Erros } from '../lib/regras'
 import { useAuth } from './Auth'
-import { CampoCodigo, CampoSenha, LayoutEntrada } from './Entrar'
-
-// Senha do cadastro só em memória, para regravá-la logo após o verifyOtp (contrato: um segundo signUp no
-// mesmo e-mail antes da confirmação mantém a senha do primeiro). Nunca em storage nem no history.state.
-let senhaDoCadastro = ''
+import { CampoSenha, LayoutEntrada } from './Entrar'
 
 export function Cadastro() {
   const navigate = useNavigate()
+  const { recarregar } = useAuth()
+  // id do convite, vindo do link que a administradora enviou; o banco confere com o e-mail.
+  const convite = useSearchParams()[0].get('convite') ?? ''
   const [f, setF] = useState({ nome: '', email: '', senha: '' })
   const [erros, setErros] = useState<Erros<'nome' | 'email' | 'senha' | 'form'>>({})
   const [enviando, setEnviando] = useState(false)
@@ -28,9 +27,9 @@ export function Cadastro() {
     }
     setEnviando(true)
     try {
-      await api.auth.cadastrar(f.nome, f.email, f.senha)
-      senhaDoCadastro = f.senha
-      navigate('/confirmar', { state: { email: f.email.trim() } })
+      await api.auth.cadastrar(f.nome, f.email, f.senha, convite)
+      await recarregar()
+      navigate('/', { replace: true })
     } catch (err) {
       setErros({ form: traduzirErroAuth(err) })
     } finally {
@@ -38,8 +37,20 @@ export function Cadastro() {
     }
   }
 
+  if (!convite)
+    return (
+      <LayoutEntrada titulo="Criar conta" subtitulo="O cadastro é só por convite.">
+        <div className="form">
+          <p className="m0">Abra o link do e-mail de convite que você recebeu. Se não recebeu ou ele venceu, peça um novo à administradora.</p>
+          <Link className="btn btn-ghost btn-block" to="/entrar">
+            Voltar para entrar
+          </Link>
+        </div>
+      </LayoutEntrada>
+    )
+
   return (
-    <LayoutEntrada titulo="Criar conta" subtitulo="Use o e-mail que recebeu o convite. Depois você confirma o e-mail com um código de 6 dígitos.">
+    <LayoutEntrada titulo="Criar conta" subtitulo="Use o mesmo e-mail que recebeu o convite.">
       <form className="form" noValidate onSubmit={enviar}>
         <Campo id="c-nome" rotulo="Seu nome" dica="Como aparece no app. Ex.: Ana Moreira" erro={erros.nome}>
           {(a) => <input {...a} className="input" type="text" name="name" autoComplete="name" value={f.nome} onChange={(e) => mudar('nome')(e.target.value)} />}
@@ -62,104 +73,6 @@ export function Cadastro() {
             Entrar
           </Link>
         </p>
-      </form>
-    </LayoutEntrada>
-  )
-}
-
-export function ConfirmarCadastro() {
-  const navigate = useNavigate()
-  const loc = useLocation()
-  const { recarregar } = useAuth()
-  const inicial = ((loc.state ?? {}) as { email?: string }).email ?? ''
-  const [email, setEmail] = useState(inicial)
-  const [codigo, setCodigo] = useState('')
-  // Recarregou a página no meio do caminho: a senha saiu da memória e é pedida de novo.
-  const [pedirSenha] = useState(() => !senhaDoCadastro)
-  const [senha, setSenha] = useState('')
-  const [confirmado, setConfirmado] = useState(false)
-  const [erros, setErros] = useState<Erros<'email' | 'codigo' | 'senha' | 'form'>>({})
-  const [aviso, setAviso] = useState('')
-  const [enviando, setEnviando] = useState(false)
-
-  async function enviar(e: FormEvent) {
-    e.preventDefault()
-    const ee = { email: validarEmail(email), codigo: confirmado ? undefined : validarCodigo(codigo), senha: pedirSenha ? validarSenha(senha) : undefined }
-    const p = primeiroErro(ee, ['email', 'codigo', 'senha'] as const)
-    if (p) {
-      setErros(ee)
-      focar('cc-' + p)
-      return
-    }
-    setEnviando(true)
-    let etapa: 'codigo' | 'senha' = 'codigo'
-    try {
-      if (!confirmado) {
-        await api.auth.confirmarCadastro(email, codigo)
-        setConfirmado(true)
-      }
-      etapa = 'senha'
-      // same_password: a senha gravada já é a digitada agora, que é o que se queria garantir.
-      await api.auth.novaSenha(pedirSenha ? senha : senhaDoCadastro).catch((e: { code?: string }) => {
-        if (e?.code !== 'same_password') throw e
-      })
-      senhaDoCadastro = ''
-      await recarregar()
-      navigate('/', { replace: true })
-    } catch (err) {
-      if (etapa === 'codigo') {
-        setErros({ codigo: traduzirErroAuth(err) })
-        focar('cc-codigo')
-      } else setErros({ form: `E-mail confirmado, mas a senha não foi gravada. ${traduzirErroAuth(err)} Tente de novo.` })
-    } finally {
-      setEnviando(false)
-    }
-  }
-
-  async function reenviar() {
-    const ee = validarEmail(email)
-    if (ee) {
-      setErros({ email: ee })
-      focar('cc-email')
-      return
-    }
-    try {
-      await api.auth.reenviarCadastro(email)
-      setErros({})
-      setAviso('Enviamos um novo código. Confira também a caixa de spam.')
-    } catch (err) {
-      setErros({ form: traduzirErroAuth(err) })
-    }
-  }
-
-  return (
-    <LayoutEntrada titulo="Confirme seu e-mail" subtitulo={inicial ? <>Enviamos um código de 6 dígitos para <strong>{inicial}</strong>.</> : 'Digite o código de 6 dígitos que enviamos por e-mail.'}>
-      <form className="form" noValidate onSubmit={enviar}>
-        {!inicial && (
-          <Campo id="cc-email" rotulo="E-mail" erro={erros.email}>
-            {(a) => <input {...a} className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />}
-          </Campo>
-        )}
-        {!confirmado && (
-          <Campo id="cc-codigo" rotulo="Código de confirmação" dica="Use o código do e-mail mais recente. Pode colar." erro={erros.codigo}>
-            {(a) => <CampoCodigo a={a} valor={codigo} mudar={setCodigo} />}
-          </Campo>
-        )}
-        {pedirSenha && (
-          <Campo id="cc-senha" rotulo="Senha" dica={`A senha que você criou no cadastro (pelo menos ${SENHA_MIN} caracteres).`} erro={erros.senha}>
-            {(a) => <CampoSenha a={a} valor={senha} mudar={setSenha} nova />}
-          </Campo>
-        )}
-        <ErroCampo id="cc-form" erro={erros.form} />
-        <p className="hint m0" role="status">
-          {aviso}
-        </p>
-        <button type="submit" className="btn btn-primary btn-block" disabled={enviando}>
-          {enviando ? 'Confirmando…' : 'Confirmar'}
-        </button>
-        <button type="button" className="btn btn-text self-start" onClick={() => void reenviar()}>
-          Reenviar código
-        </button>
       </form>
     </LayoutEntrada>
   )

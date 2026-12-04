@@ -127,15 +127,15 @@ Cliente: `select/insert/delete` só `jwt.papel = 'admin'` da própria clínica. 
 Reconvidar e-mail com convite pendente (mesmo expirado) dá 23505: apague o antigo antes.
 
 Fluxo de cadastro:
-1. `private.before_user_created_hook` (Before User Created): rejeita se não houver convite com `email` igual, `usado_em is null`, `expira_em > now()`.
+1. `private.before_user_created_hook` (Before User Created): rejeita se não houver convite com `email` igual, `id = user_metadata.convite`, `usado_em is null`, `expira_em > now()`.
    Resposta ao cliente: HTTP 400, `msg: "Não foi possível concluir o cadastro."` (genérica; não revela se o e-mail existe).
 2. Trigger `tg_ao_criar_usuario` (`after insert on auth.users`, função `private.ao_criar_usuario`, security definer): cria `membro`
    com `papel` do convite, `nome_exibicao = raw_user_meta_data->>'nome'` (só exibição; nunca usado em autorização; se vazio,
-   parte local do e-mail) e marca `usado_em`. Sem convite válido, aborta (42501): continua fechado mesmo com o hook desligado.
-3. Front: `signUp({ email, password, options: { data: { nome } } })` → e-mail com código de 6 dígitos →
-   `verifyOtp({ email, token, type: 'signup' })` → `updateUser({ password })` → sessão ativa.
-   O `updateUser` é obrigatório: um segundo `signUp` no mesmo e-mail antes da confirmação mantém a senha do
-   primeiro, então quem soubesse o e-mail convidado poderia se cadastrar antes e entrar depois da confirmação.
+   parte local do e-mail) e marca `usado_em`. Sem convite válido, aborta (42501): continua fechado mesmo com o hook desligado. Quando quem insere é o
+   Auth (`session_user = 'supabase_auth_admin'`), também exige o id do convite; seed e testes (postgres) não.
+3. Front: a administradora manda, do próprio e-mail, o link `/cadastro?convite=<convite.id>`. O id é um uuid aleatório
+   que só a administradora vê, e chegar a ele prova que a pessoa lê aquela caixa de entrada. Por isso a confirmação de
+   e-mail do Auth fica desligada: `signUp({ email, password, options: { data: { nome, convite } } })` já abre a sessão.
    Senha mínima: 8 caracteres. **Sem MFA** (decisão do usuário em 2026-12-04; ver Riscos em `docs/plano.md`).
 
 ### paciente  *(escopo)*

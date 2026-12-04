@@ -61,9 +61,8 @@ export interface Api {
     /** Avisa quando a sessão desta aba pode ter mudado. Devolve a função que cancela. */
     aoMudar(cb: () => void): () => void
     entrar(email: string, senha: string): Promise<void>
-    cadastrar(nome: string, email: string, senha: string): Promise<void>
-    confirmarCadastro(email: string, codigo: string): Promise<void>
-    reenviarCadastro(email: string): Promise<void>
+    /** Com o id do convite (link do e-mail da administradora); já abre a sessão. */
+    cadastrar(nome: string, email: string, senha: string, convite: string): Promise<void>
     pedirRecuperacao(email: string): Promise<void>
     confirmarRecuperacao(email: string, codigo: string): Promise<void>
     novaSenha(senha: string): Promise<void>
@@ -164,14 +163,8 @@ const apiReal: Api = {
     async entrar(email, senha) {
       ok(await db.auth.signInWithPassword({ email: email.trim(), password: senha }))
     },
-    async cadastrar(nome, email, senha) {
-      ok(await db.auth.signUp({ email: email.trim(), password: senha, options: { data: { nome: nome.trim() } } }))
-    },
-    async confirmarCadastro(email, codigo) {
-      ok(await db.auth.verifyOtp({ email: email.trim(), token: codigo.replace(/\s/g, ''), type: 'signup' }))
-    },
-    async reenviarCadastro(email) {
-      ok(await db.auth.resend({ type: 'signup', email: email.trim() }))
+    async cadastrar(nome, email, senha, convite) {
+      ok(await db.auth.signUp({ email: email.trim(), password: senha, options: { data: { nome: nome.trim(), convite } } }))
     },
     async pedirRecuperacao(email) {
       ok(await db.auth.resetPasswordForEmail(email.trim()))

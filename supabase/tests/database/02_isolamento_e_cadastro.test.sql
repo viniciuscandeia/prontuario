@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 grant execute on all functions in schema extensions to authenticated, anon;
-select plan(42);
+select plan(43);
 
 insert into public.clinica (id, nome) values
   ('c1000000-0000-4000-8000-000000000001', 'Clínica X'),
@@ -36,11 +36,13 @@ select throws_ok($$insert into auth.users (id, email) values (gen_random_uuid(),
 
 -- ---------------------------------------------------------------- hooks
 -- (postgres não pode assumir supabase_auth_admin; os grants dele estão em 01_privilegios)
-insert into public.convite (clinica_id, email, papel, criado_por, expira_em) values
-  ('c1000000-0000-4000-8000-000000000001', 'valido@x.test', 'terapeuta', null, now() + interval '1 day'),
-  ('c1000000-0000-4000-8000-000000000001', 'expirado@x.test', 'terapeuta', null, now() - interval '1 second');
-select is(private.before_user_created_hook('{"user":{"email":"Valido@X.test"}}'), '{}'::jsonb,
-  'hook aceita convite válido (sem diferenciar maiúsculas)');
+insert into public.convite (id, clinica_id, email, papel, criado_por, expira_em) values
+  ('e1000000-0000-4000-8000-000000000001', 'c1000000-0000-4000-8000-000000000001', 'valido@x.test', 'terapeuta', null, now() + interval '1 day'),
+  (gen_random_uuid(), 'c1000000-0000-4000-8000-000000000001', 'expirado@x.test', 'terapeuta', null, now() - interval '1 second');
+select is(private.before_user_created_hook('{"user":{"email":"Valido@X.test","user_metadata":{"convite":"e1000000-0000-4000-8000-000000000001"}}}'), '{}'::jsonb,
+  'hook aceita convite válido com o token (sem diferenciar maiúsculas)');
+select ok(private.before_user_created_hook('{"user":{"email":"valido@x.test","user_metadata":{"convite":"e1000000-0000-4000-8000-000000000002"}}}') ? 'error',
+  'hook rejeita e-mail convidado sem o token certo');
 select ok(private.before_user_created_hook('{"user":{"email":"ninguem@x.test"}}') ? 'error', 'hook rejeita e-mail sem convite');
 select ok(private.before_user_created_hook('{"user":{"email":"expirado@x.test"}}') ? 'error', 'hook rejeita convite expirado');
 select ok(private.before_user_created_hook('{"user":{"email":"a@x.test"}}') ? 'error', 'hook rejeita convite usado');

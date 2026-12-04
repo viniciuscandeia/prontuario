@@ -42,7 +42,7 @@ Toda tela tem os estados de carregando, vazio, erro e dado parcial.
 - **Auditoria**: quem alterou, quando e quais colunas, **nunca os valores**.
 - **Sessão**: fica só na aba (`sessionStorage`), cai após 15 minutos sem uso e some ao fechar a aba.
 - **Página**: CSP por meta tag, fontes locais, nenhum script de terceiros.
-- **Backup** (a ativar): workflow pronto (a cada 3 dias) em `backup/`, cifrado com `age`, para rodar num repositório privado separado.
+- **Backup**: a cada 3 dias, `pg_dump` cifrado com `age`, por um workflow num repositório privado separado (fonte em `backup/`).
 
 Os riscos aceitos e o que falta antes de dados reais estão em [`docs/plano.md`](docs/plano.md).
 
@@ -51,7 +51,7 @@ Os riscos aceitos e o que falta antes de dados reais estão em [`docs/plano.md`]
 | Camada | Escolha |
 |--------|---------|
 | Front | Vite, React 19, TypeScript estrito, React Router, TanStack Query |
-| Back | Supabase: Postgres com RLS, Auth com código de 6 dígitos por e-mail, Storage privado |
+| Back | Supabase: Postgres com RLS, Auth com cadastro por link de convite e código de 6 dígitos para recuperar a senha, Storage privado |
 | Testes | Vitest e Testing Library no front; pgTAP no banco |
 | Publicação | GitHub Actions: CI (tipos, lint, testes do front e do banco, build) antes do deploy no Pages |
 
@@ -94,7 +94,7 @@ npx supabase@2.122.1 test db
 
 ```
 src/
-  auth/            entrar, cadastro por convite, código, recuperar senha, logout por inatividade
+  auth/            entrar, cadastro por link de convite, recuperar senha com código, logout por inatividade
   telas/           uma tela por rota (code split)
   componentes/     Shell, campos, gráfico, toast, estados
   lib/             api.ts (única porta de dados), regras, datas, instrumentos, tipos gerados

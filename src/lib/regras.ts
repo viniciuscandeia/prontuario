@@ -295,7 +295,7 @@ export function traduzirErroAuth(e: unknown): string {
     case 'invalid_credentials':
       return 'E-mail ou senha incorretos.'
     case 'email_not_confirmed':
-      return 'Confirme o e-mail com o código que enviamos antes de entrar.'
+      return 'Este cadastro não foi concluído. Peça um novo convite à administradora.'
     case 'otp_expired':
     case 'otp_disabled':
       return 'Código incorreto ou expirado. Confira o e-mail mais recente ou peça um novo código.'
@@ -325,16 +325,15 @@ export function traduzirErroAuth(e: unknown): string {
 }
 
 /** Link mailto: com o convite pronto; sai do programa de e-mail da administradora. Só e-mail, link e prazo: nenhum dado clínico. */
-export function mailtoConvite(email: string, siteUrl: string, validoAte: string): string {
+export function mailtoConvite(email: string, siteUrl: string, validoAte: string, conviteId: string): string {
   const assunto = 'Convite para o Prontuário infantojuvenil'
   const corpo = [
     'Olá!',
     '',
     'Você foi convidada(o) para usar o Prontuário infantojuvenil.',
     '',
-    `1. Abra ${siteUrl}cadastro`,
+    `1. Abra este link (ele é pessoal, não repasse): ${siteUrl}cadastro?convite=${conviteId}`,
     `2. Cadastre-se com este e-mail: ${email}`,
-    '3. Digite o código de 6 dígitos que chegará nessa caixa de entrada (veja também o spam).',
     '',
     `O convite vale até ${validoAte}.`,
   ].join('\n')

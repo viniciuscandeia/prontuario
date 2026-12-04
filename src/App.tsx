@@ -1,7 +1,7 @@
 import { lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { AuthProvider, Guarda, SoDeslogado } from './auth/Auth'
-import { Cadastro, ConfirmarCadastro } from './auth/Cadastro'
+import { Cadastro } from './auth/Cadastro'
 import { Entrar } from './auth/Entrar'
 import { NovaSenha, Recuperar } from './auth/Recuperar'
 import { Shell } from './componentes/Shell'
@@ -32,8 +32,6 @@ export function App() {
               <Route path="/entrar" element={<Entrar />} />
               <Route path="/cadastro" element={<Cadastro />} />
             </Route>
-            {/* Fora do SoDeslogado: o código abre sessão e o SoDeslogado mandaria ao Painel antes de gravar a senha. */}
-            <Route path="/confirmar" element={<ConfirmarCadastro />} />
             <Route path="/recuperar" element={<Recuperar />} />
             <Route element={<Guarda />}>
               <Route path="/nova-senha" element={<NovaSenha />} />

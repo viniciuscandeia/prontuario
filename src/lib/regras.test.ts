@@ -216,12 +216,12 @@ describe('prontuário imutável', () => {
 
 describe('mailtoConvite', () => {
   it('monta o link com destinatário, endereço do cadastro e prazo', () => {
-    const u = new URL(mailtoConvite('bia@exemplo.com', 'https://site.test/', '09/12'))
+    const u = new URL(mailtoConvite('bia@exemplo.com', 'https://site.test/', '09/12', 'abc-123'))
     expect(u.protocol).toBe('mailto:')
     expect(decodeURIComponent(u.pathname)).toBe('bia@exemplo.com')
     expect(u.searchParams.get('subject')).toContain('Convite')
     const corpo = u.searchParams.get('body')!
-    expect(corpo).toContain('https://site.test/cadastro')
+    expect(corpo).toContain('https://site.test/cadastro?convite=abc-123')
     expect(corpo).toContain('bia@exemplo.com')
     expect(corpo).toContain('09/12')
   })

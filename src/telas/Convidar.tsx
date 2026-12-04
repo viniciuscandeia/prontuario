@@ -135,7 +135,7 @@ function ConvidarAdmin() {
                       {!vencido && (
                         <a
                           className="btn btn-tonal"
-                          href={mailtoConvite(c.email, SITE(), ddmm(dataDeInstante(c.expira_em)))}
+                          href={mailtoConvite(c.email, SITE(), ddmm(dataDeInstante(c.expira_em)), c.id)}
                           aria-label={`Enviar convite por e-mail para ${c.email}`}
                         >
                           Enviar e-mail

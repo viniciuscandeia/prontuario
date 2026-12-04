@@ -116,10 +116,6 @@ export function Entrar() {
       await recarregar()
       navigate(st.de ?? '/', { replace: true })
     } catch (err) {
-      if ((err as { code?: string }).code === 'email_not_confirmed') {
-        navigate('/confirmar', { state: { email } })
-        return
-      }
       setErros({ form: traduzirErroAuth(err) })
       focar('l-email')
     } finally {

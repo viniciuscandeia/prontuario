@@ -60,7 +60,7 @@ Repo `prontuario-backup` (privado): conteúdo de `backup/`, que já existe e sai
 **E-mails de auth com código de 6 dígitos (`{{ .Token }}` + `verifyOtp`), não link.**
 O verificador PKCE e a sessão ficam no `sessionStorage`. Um link aberto em outra aba chega sem esse estado e falharia.
 O código fica na mesma aba e funciona em qualquer aparelho.
-Vale para confirmar o cadastro e para recuperar a senha.
+Vale para recuperar a senha. O cadastro não confirma e-mail: o link do convite leva o id dele (ver contrato).
 Primeira tarefa da sessão B: confirmar esse comportamento na fonte do auth-js.
 
 ## Contrato de schema

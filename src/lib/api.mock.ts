@@ -254,7 +254,6 @@ function gravarAuth(e: EstadoMock | null) {
   else sessionStorage.removeItem(CHAVE)
   ouvintes.forEach((f) => setTimeout(f, 0))
 }
-const pendente: { email: string; nome: string } = { email: '', nome: '' }
 const codigoOk = async (c: string, code: string) => {
   await espera()
   if (c.replace(/\s/g, '') === '000000') erro(code, 'Token has expired or is invalid')
@@ -313,13 +312,8 @@ export const apiMock: Api = {
     },
     async cadastrar(nome, email) {
       await espera()
-      Object.assign(pendente, { nome, email })
+      gravarAuth({ email, nome })
     },
-    async confirmarCadastro(email, codigo) {
-      await codigoOk(codigo, 'otp_expired')
-      gravarAuth({ email, nome: pendente.nome || 'Ana Moreira' })
-    },
-    reenviarCadastro: () => espera(),
     pedirRecuperacao: () => espera(),
     async confirmarRecuperacao(email, codigo) {
       await codigoOk(codigo, 'otp_expired')
