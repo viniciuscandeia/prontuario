@@ -26,8 +26,8 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
-          # Página de projeto do GitHub Pages: o app fica em /<repositório>/.
-          BASE_PATH: /${{ github.event.repository.name }}/
+          # Domínio próprio (prontuario.viniciuscandeia.com.br): o app fica na raiz.
+          BASE_PATH: /
           # Chave publishable: pública por desenho; a proteção é a RLS.
           VITE_SUPABASE_URL: https://ftiwznblfmwmjdugvmea.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_bDMzlFZfXL0WfduMvlSyxg_8S9noPcl
