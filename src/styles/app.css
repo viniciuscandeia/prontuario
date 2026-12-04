@@ -307,6 +307,15 @@ textarea.input{min-height:9rem;max-height:60vh;field-sizing:content;resize:verti
 .login-card{width:100%;max-width:26rem;display:flex;flex-direction:column;gap:24px}
 @media (min-width:600px){.login-card{padding:32px;background:var(--surface);border:1px solid var(--line);border-radius:14px}}
 .login-brand{display:flex;align-items:center;gap:12px}
+.login-mark{display:block;flex:none;border-radius:10px}
+/* No cartão, tema só com ícone (o rótulo fica no aria-label): com texto ele quebrava em duas linhas. */
+.login .profile-text{display:none}
+.login .theme-btn{padding:8px}
+/* "Esqueci minha senha" pertence ao campo de senha, não fica solto entre campo e botão. */
+.login .form > .label-link{margin-top:-16px;align-self:flex-end}
+/* Região de erro vazia continua no DOM (role=alert) sem somar outro gap de 24 px. */
+.login .form > [role=alert]:empty{margin-top:-24px}
+.login .form > .hint:last-child{padding-top:20px;border-top:1px solid var(--line);text-align:center}
 .pw{position:relative}
 .pw .input{padding-right:104px}
 .app .pw-toggle{position:absolute;right:4px;top:2px;min-height:44px;padding:0 12px;border:0;background:none;color:var(--accent);font-weight:600;font-size:0.9375rem;cursor:pointer;border-radius:8px}

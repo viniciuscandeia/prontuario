@@ -13,11 +13,9 @@ export function LayoutEntrada({ titulo, subtitulo, children }: { titulo: string;
     <main className="login" id="conteudo">
       <div className="login-card">
         <div className="login-brand">
-          <span className="avatar" aria-hidden="true">
-            C
-          </span>
+          <img className="login-mark" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={40} height={40} />
           <div className="min0">
-            <p className="brand-name">Consultório</p>
+            <p className="brand-name">Prontuário</p>
             <p className="brand-role">Psicologia infantojuvenil</p>
           </div>
           <div className="ml-auto">

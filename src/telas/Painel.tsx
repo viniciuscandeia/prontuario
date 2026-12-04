@@ -57,7 +57,7 @@ export default function Painel() {
     <div className="screen">
       <header className="page-head">
         <div>
-          <Titulo>
+          <Titulo aba="Painel">
             {saudacao}
             {nome ? `, ${nome}` : ''}.
           </Titulo>

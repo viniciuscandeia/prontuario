@@ -14,7 +14,7 @@ export function Titulo({ children, className = 'title serif', aba }: { children:
   useEffect(() => {
     // `aba`: título fixo quando o h1 traz dado de paciente (o histórico do navegador grava títulos em disco).
     const t = aba ?? ref.current?.textContent?.replace(/\s+/g, ' ').trim()
-    if (t) document.title = `${t} — Consultório`
+    if (t) document.title = `${t} · Prontuário`
   })
   return (
     <h1 ref={ref} className={className} tabIndex={-1}>
