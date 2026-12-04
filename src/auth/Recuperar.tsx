@@ -7,10 +7,7 @@ import { SENHA_MIN, traduzirErroAuth, validarCodigo, validarEmail, validarSenha 
 import { useAuth } from './Auth'
 import { CampoCodigo, CampoSenha, LayoutEntrada } from './Entrar'
 
-/**
- * Recuperar senha por código de 6 dígitos: e-mail → código (sessão aal1) → MFA (aal2) → nova senha.
- * O MFA vem antes da troca: a recuperação não pode virar atalho para pular o segundo fator.
- */
+/** Recuperar senha por código de 6 dígitos: e-mail → código (abre sessão) → nova senha. */
 export function Recuperar() {
   const navigate = useNavigate()
   const { recarregar } = useAuth()
@@ -53,7 +50,7 @@ export function Recuperar() {
     try {
       await api.auth.confirmarRecuperacao(email, codigo)
       await recarregar()
-      navigate('/mfa', { replace: true, state: { de: '/nova-senha' } })
+      navigate('/nova-senha', { replace: true })
     } catch (err) {
       setErro({ codigo: traduzirErroAuth(err) })
       focar('r-codigo')

@@ -1,19 +1,19 @@
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import { App } from './App'
-import { EVENTO_RECONFERIR } from './auth/Auth'
+import { EVENTO_SEM_ACESSO } from './componentes/Shell'
 import './styles/app.css'
 
-// 42501 (sem permissão / aal1): o AuthProvider reconfere a sessão e a guarda leva ao MFA.
-const reconferir = (e: unknown) => {
-  if ((e as { code?: string })?.code === '42501') window.dispatchEvent(new Event(EVENTO_RECONFERIR))
+// 42501 numa leitura: o Shell avisa "Você não tem acesso a este registro." e volta ao Painel.
+// Em mutação, a própria tela mostra a mensagem (traduzirErro).
+const semAcesso = (e: unknown) => {
+  if ((e as { code?: string })?.code === '42501') window.dispatchEvent(new Event(EVENTO_SEM_ACESSO))
 }
 
 const qc = new QueryClient({
-  queryCache: new QueryCache({ onError: reconferir }),
-  mutationCache: new MutationCache({ onError: reconferir }),
+  queryCache: new QueryCache({ onError: semAcesso }),
   defaultOptions: {
     queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: true },
   },

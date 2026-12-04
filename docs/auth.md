@@ -52,14 +52,14 @@ a sessão **e** o verificador PKCE ficam no `sessionStorage` da aba. Nada vai pa
 | `detectSessionInUrl` | `false` | Não usamos link de e-mail; evita processar parâmetros de URL. |
 | `autoRefreshToken` | `true` | Padrão. |
 
-Fluxos (todos por código de 6 dígitos, template com `{{ .Token }}`):
-- Cadastro: `signUp({ email, password, options: { data: { nome } } })` → `verifyOtp({ email, token, type: 'signup' })`.
-- Recuperar senha: `resetPasswordForEmail(email)` → `verifyOtp({ email, token, type: 'recovery' })` (sessão `aal1`) →
-  desafio MFA (`aal2`) → `updateUser({ password })`. Com fator TOTP verificado, o Auth pode recusar
-  `updateUser` em `aal1` (`insufficient_aal`); passar pelo MFA antes evita isso e não deixa a troca de
-  senha virar atalho para pular o segundo fator.
-- MFA: `mfa.enroll({ factorType: 'totp' })` (devolve `totp.qr_code` como SVG em data URL; nenhuma lib de QR) →
-  `mfa.challengeAndVerify({ factorId, code })` → `aal2`.
+Fluxos (todos por código de 6 dígitos, template com `{{ .Token }}`). Sem MFA (decisão de 2026-12-04, `docs/plano.md`):
+- Cadastro: `signUp({ email, password, options: { data: { nome } } })` → `verifyOtp({ email, token, type: 'signup' })` →
+  `updateUser({ password })` com a senha digitada (contrato: um segundo `signUp` no mesmo e-mail antes da confirmação
+  mantém a senha do primeiro). A senha fica só em memória entre as duas telas; se a página recarregar, a tela de
+  confirmação pede de novo. `same_password` nessa etapa conta como sucesso.
+- Recuperar senha: `resetPasswordForEmail(email)` → `verifyOtp({ email, token, type: 'recovery' })` (abre sessão) →
+  tela de nova senha → `updateUser({ password })`.
+- Senha mínima: 15 caracteres; colar é permitido.
 
 ## Cuidado: BroadcastChannel entre abas
 

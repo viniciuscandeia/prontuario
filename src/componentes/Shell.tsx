@@ -4,6 +4,10 @@ import { useAuth } from '../auth/Auth'
 import { Carregando } from './Estados'
 import { Icone, type NomeIcone } from './Icone'
 import { BotaoTema } from './Tema'
+import { useAviso } from './Toast'
+
+/** Disparado pelo QueryCache quando uma leitura volta 42501. */
+export const EVENTO_SEM_ACESSO = 'prontuario:sem-acesso'
 
 // Sidebar ≥ 1024 px, trilho 600–1023 px, barra de abas < 600 px (CSS do protótipo).
 type Item = { para: string; rotulo: string; curto?: string; icone: NomeIcone }
@@ -43,6 +47,16 @@ export function Shell() {
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [loc.pathname])
+
+  const avisar = useAviso()
+  useEffect(() => {
+    const voltar = () => {
+      avisar('Você não tem acesso a este registro.')
+      navigate('/', { replace: true })
+    }
+    window.addEventListener(EVENTO_SEM_ACESSO, voltar)
+    return () => window.removeEventListener(EVENTO_SEM_ACESSO, voltar)
+  }, [avisar, navigate])
 
   const item = (i: Item) => (
     <button

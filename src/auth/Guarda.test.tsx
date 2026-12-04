@@ -8,14 +8,7 @@ import { AuthProvider, Guarda } from './Auth'
 const conta = vi.fn<() => Promise<Conta | null>>()
 vi.mock('../lib/api', () => ({ api: { auth: { conta: () => conta(), aoMudar: () => () => {}, sair: async () => {} } } }))
 
-const comGarantia = (aal: 'aal1' | 'aal2', temFator: boolean): Conta => ({
-  usuarioId: 'u1',
-  email: 'ana@exemplo.com',
-  nome: 'Ana',
-  papel: 'terapeuta',
-  clinicaId: 'c1',
-  garantia: { aal, temFator },
-})
+const ANA: Conta = { usuarioId: 'u1', email: 'ana@exemplo.com', nome: 'Ana', papel: 'terapeuta', clinicaId: 'c1' }
 
 function abrir() {
   render(
@@ -24,7 +17,6 @@ function abrir() {
         <AuthProvider>
           <Routes>
             <Route path="/entrar" element={<p>tela entrar</p>} />
-            <Route path="/mfa" element={<p>tela mfa</p>} />
             <Route element={<Guarda />}>
               <Route path="/pacientes" element={<p>dados clínicos</p>} />
             </Route>
@@ -35,7 +27,7 @@ function abrir() {
   )
 }
 
-describe('Guarda (aal2 obrigatório)', () => {
+describe('Guarda (sessão obrigatória)', () => {
   beforeEach(() => conta.mockReset())
 
   it('sem sessão manda para entrar', async () => {
@@ -44,14 +36,8 @@ describe('Guarda (aal2 obrigatório)', () => {
     expect(await screen.findByText('tela entrar')).toBeInTheDocument()
     expect(screen.queryByText('dados clínicos')).toBeNull()
   })
-  it('aal1 manda para o MFA', async () => {
-    conta.mockResolvedValue(comGarantia('aal1', true))
-    abrir()
-    expect(await screen.findByText('tela mfa')).toBeInTheDocument()
-    expect(screen.queryByText('dados clínicos')).toBeNull()
-  })
-  it('aal2 mostra a tela', async () => {
-    conta.mockResolvedValue(comGarantia('aal2', true))
+  it('com sessão mostra a tela', async () => {
+    conta.mockResolvedValue(ANA)
     abrir()
     expect(await screen.findByText('dados clínicos')).toBeInTheDocument()
   })

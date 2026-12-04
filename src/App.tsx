@@ -3,7 +3,6 @@ import { Navigate, Route, Routes } from 'react-router'
 import { AuthProvider, Guarda, SoDeslogado } from './auth/Auth'
 import { Cadastro, ConfirmarCadastro } from './auth/Cadastro'
 import { Entrar } from './auth/Entrar'
-import { Mfa } from './auth/Mfa'
 import { NovaSenha, Recuperar } from './auth/Recuperar'
 import { Shell } from './componentes/Shell'
 import { TemaProvider } from './componentes/Tema'
@@ -35,7 +34,6 @@ export function App() {
               <Route path="/confirmar" element={<ConfirmarCadastro />} />
               <Route path="/recuperar" element={<Recuperar />} />
             </Route>
-            <Route path="/mfa" element={<Mfa />} />
             <Route element={<Guarda />}>
               <Route path="/nova-senha" element={<NovaSenha />} />
               <Route element={<Shell />}>

@@ -39,7 +39,7 @@ export function Cadastro() {
   }
 
   return (
-    <LayoutEntrada titulo="Criar conta" subtitulo="Use o e-mail que recebeu o convite. Depois você confirma o e-mail com um código e configura a verificação em duas etapas.">
+    <LayoutEntrada titulo="Criar conta" subtitulo="Use o e-mail que recebeu o convite. Depois você confirma o e-mail com um código de 6 dígitos.">
       <form className="form" noValidate onSubmit={enviar}>
         <Campo id="c-nome" rotulo="Seu nome" dica="Como aparece no app. Ex.: Ana Moreira" erro={erros.nome}>
           {(a) => <input {...a} className="input" type="text" name="name" autoComplete="name" value={f.nome} onChange={(e) => mudar('nome')(e.target.value)} />}
@@ -99,10 +99,13 @@ export function ConfirmarCadastro() {
         setConfirmado(true)
       }
       etapa = 'senha'
-      await api.auth.novaSenha(pedirSenha ? senha : senhaDoCadastro)
+      // same_password: a senha gravada já é a digitada agora, que é o que se queria garantir.
+      await api.auth.novaSenha(pedirSenha ? senha : senhaDoCadastro).catch((e: { code?: string }) => {
+        if (e?.code !== 'same_password') throw e
+      })
       senhaDoCadastro = ''
       await recarregar()
-      navigate('/mfa', { replace: true })
+      navigate('/', { replace: true })
     } catch (err) {
       if (etapa === 'codigo') {
         setErros({ codigo: traduzirErroAuth(err) })

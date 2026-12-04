@@ -3,11 +3,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router'
 import { Carregando } from '../componentes/Estados'
 import { api, type Conta } from '../lib/api'
-import { destinoGuarda } from '../lib/regras'
 
 export const INATIVIDADE_MS = 15 * 60 * 1000
 const ATIVIDADE = 'prontuario:atividade'
-export const EVENTO_RECONFERIR = 'prontuario:reconferir'
 
 interface Auth {
   conta: Conta | null
@@ -60,13 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void recarregar()
-    const parar = api.auth.aoMudar(() => void recarregar())
-    const reconferir = () => void recarregar()
-    window.addEventListener(EVENTO_RECONFERIR, reconferir)
-    return () => {
-      parar()
-      window.removeEventListener(EVENTO_RECONFERIR, reconferir)
-    }
+    return api.auth.aoMudar(() => void recarregar())
   }, [recarregar])
 
   useInatividade(conta !== null, sair)
@@ -109,7 +101,7 @@ function useInatividade(ativo: boolean, sair: (m: 'inatividade') => Promise<void
   }, [ativo, sair])
 }
 
-/** Guarda das telas clínicas: exige sessão em aal2 (MFA). */
+/** Guarda das telas clínicas: exige sessão (sem MFA, decisão de 2026-12-04 em docs/plano.md). */
 export function Guarda() {
   const { conta, carregando } = useAuth()
   const loc = useLocation()
@@ -119,16 +111,14 @@ export function Guarda() {
         <Carregando rotulo="Conferindo a sessão…" />
       </main>
     )
-  const destino = destinoGuarda(conta?.garantia ?? null)
-  if (destino === 'entrar') return <Navigate to="/entrar" replace state={{ de: loc.pathname }} />
-  if (destino) return <Navigate to="/mfa" replace state={{ de: loc.pathname }} />
+  if (!conta) return <Navigate to="/entrar" replace state={{ de: loc.pathname }} />
   return <Outlet />
 }
 
-/** Telas de entrada: quem já está em aal2 vai para o painel. */
+/** Telas de entrada: quem já tem sessão vai para o painel. */
 export function SoDeslogado() {
   const { conta, carregando } = useAuth()
   if (carregando) return null
-  if (conta?.garantia.aal === 'aal2') return <Navigate to="/" replace />
+  if (conta) return <Navigate to="/" replace />
   return <Outlet />
 }

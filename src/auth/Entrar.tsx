@@ -98,7 +98,7 @@ export function Entrar() {
     try {
       await api.auth.entrar(email, senha)
       await recarregar()
-      navigate('/mfa', { replace: true, state: { de: st.de } })
+      navigate(st.de ?? '/', { replace: true })
     } catch (err) {
       if ((err as { code?: string }).code === 'email_not_confirmed') {
         navigate('/confirmar', { state: { email } })
