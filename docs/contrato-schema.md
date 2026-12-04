@@ -101,7 +101,9 @@ Fluxo de cadastro:
    `nome_exibicao = raw_user_meta_data->>'nome'` (só exibição; nunca usado em autorização; se vazio, parte local do e-mail)
    e marca `usado_em`. Sem convite válido, aborta (42501): continua fechado mesmo com o hook desligado.
 3. Front: `signUp({ email, password, options: { data: { nome } } })` → e-mail com código de 6 dígitos →
-   `verifyOtp({ email, token, type: 'signup' })` → enroll MFA TOTP → `aal2`.
+   `verifyOtp({ email, token, type: 'signup' })` → `updateUser({ password })` → enroll MFA TOTP → `aal2`.
+   O `updateUser` é obrigatório: um segundo `signUp` no mesmo e-mail antes da confirmação mantém a senha do
+   primeiro, então quem soubesse o e-mail convidado poderia se cadastrar antes e entrar depois da confirmação.
 
 Hooks rodam como `supabase_auth_admin` (security invoker, como a doc recomenda): ele tem `usage` em `private`,
 `select` em `membro`/`convite` e política `using (true)` só para esse papel.
@@ -122,6 +124,7 @@ criado_em, atualizado_em
 uq_paciente_escopo (clinica_id, terapeuta_id, id)
 ix (clinica_id, terapeuta_id, situacao)
 ```
+Sem exclusão na prática: filhas usam FK restrict e `consentimento` não tem delete. Encerrar = `situacao = 'alta'`.
 
 ### responsavel  *(escopo, filha de paciente)*
 ```sql
