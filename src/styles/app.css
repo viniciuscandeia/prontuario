@@ -451,4 +451,5 @@ dialog.viewer:not([open]){display:none}
 .tag-warn{color:var(--warn)}
 .gap-s{gap:8px}
 .form-largo{max-width:40rem}
+.hint-ok{color:var(--ok)}
 .hint-forte{color:var(--text);font-weight:600}
