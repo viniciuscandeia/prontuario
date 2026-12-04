@@ -43,9 +43,13 @@ function ConvidarAdmin() {
       focar('c-email')
       return
     }
+    const mail = email.trim().toLowerCase()
+    // Contrato: reconvidar com convite pendente (mesmo vencido) dá 23505. Apaga o antigo antes.
+    const antigo = conv.data?.find((c) => c.email.toLowerCase() === mail)
     try {
-      await criar.mutateAsync([email.trim(), papel])
-      avisar(`Convite criado para ${email.trim().toLowerCase()}. Vale por 7 dias.`)
+      if (antigo) await apagar.mutateAsync([antigo.id])
+      await criar.mutateAsync([mail, papel])
+      avisar(antigo ? `Convite renovado para ${mail}; o anterior foi cancelado. Vale por 7 dias.` : `Convite criado para ${mail}. Vale por 7 dias.`)
       setEmail('')
       setErro({})
       focar('c-email')

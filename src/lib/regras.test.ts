@@ -28,12 +28,13 @@ import {
 const HOJE = '2026-12-04' // sexta
 
 describe('validações de auth', () => {
-  it('cadastro exige nome, e-mail válido e senha de 15+', () => {
-    expect(validarCadastro({ nome: '', email: 'x', senha: '12345678901234' })).toEqual({
+  it('cadastro exige nome, e-mail válido e senha de 8+', () => {
+    expect(validarCadastro({ nome: '', email: 'x', senha: '1234567' })).toEqual({
       nome: 'Informe seu nome.',
       email: 'Use um e-mail no formato nome@exemplo.com.',
-      senha: 'Use pelo menos 15 caracteres.',
+      senha: 'Use pelo menos 8 caracteres.',
     })
+    expect(validarCadastro({ nome: 'Ana', email: 'ana@ex.com', senha: '12345678' })).toEqual({})
     expect(validarCadastro({ nome: 'Ana', email: ' ana@ex.com ', senha: 'cavalo bateria grampo' })).toEqual({})
   })
   it('código tem 6 dígitos, espaços ignorados', () => {

@@ -59,7 +59,7 @@ Fluxos (todos por código de 6 dígitos, template com `{{ .Token }}`). Sem MFA (
   confirmação pede de novo. `same_password` nessa etapa conta como sucesso.
 - Recuperar senha: `resetPasswordForEmail(email)` → `verifyOtp({ email, token, type: 'recovery' })` (abre sessão) →
   tela de nova senha → `updateUser({ password })`.
-- Senha mínima: 15 caracteres; colar é permitido.
+- Senha mínima: 8 caracteres (contrato, a pedido do usuário); colar é permitido.
 
 ## Cuidado: BroadcastChannel entre abas
 

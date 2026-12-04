@@ -14,7 +14,7 @@ const vazio = (s: string | null | undefined) => !s || !s.trim()
 // ---------- Auth ----------
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-export const SENHA_MIN = 15
+export const SENHA_MIN = 8
 
 export function validarEmail(email: string): string | undefined {
   if (vazio(email)) return 'Informe o e-mail.'
