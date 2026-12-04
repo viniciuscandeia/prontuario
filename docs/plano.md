@@ -29,7 +29,7 @@ Repo `prontuario` (público; Pages):
     lib/supabase.ts     createClient<Database>; storage: sessionStorage
     lib/database.types.ts  gerado (supabase gen types)
     lib/instrumentos.ts rótulos/faixas (espelho de `instrumento`)
-    auth/               entrar, cadastro, confirmar-codigo, mfa (enroll/challenge), recuperar-senha, idle-logout
+    auth/               entrar, cadastro, confirmar-codigo, recuperar-senha, idle-logout
     telas/              painel, pacientes, paciente, evolucao, evolucoes, agenda, agendar,
                         avaliacoes, aplicar, plano, novo, convidar
     componentes/        Shell (sidebar/rail/tabbar), Toast+desfazer, Campo, Grafico, Viewer
@@ -82,7 +82,7 @@ Tenancy e acesso:
 - O Custom Access Token hook (Free) põe `clinica_id` e `papel` no JWT, lendo `membro`.
 - Política padrão: `clinica_id = jwt.clinica_id AND terapeuta_id = (select auth.uid())`, com `USING` + `WITH CHECK`.
 - Admin gerencia convites e membros. **Não vê pacientes de outras terapeutas** (LGPD, mínimo necessário).
-- Política restritiva `aal2` em todas as tabelas e em `storage.objects`: MFA obrigatório.
+- **Sem MFA** (decisão do usuário, 2026-12-04): login só com e-mail e senha; senha mínima de 15 caracteres (atlas idn/03 r1).
 - Grants explícitos só para `authenticated`. Nada para `anon`.
 - `alter default privileges ... revoke execute on functions from public`.
 - Grant explícito de `execute` nos hooks para `supabase_auth_admin`.
@@ -150,7 +150,6 @@ Bootstrap:
 - `seed.sql`.
 - pgTAP:
   - isolamento entre terapeutas e entre clínicas;
-  - aal1 bloqueado;
   - anon bloqueado;
   - convite inválido;
   - sobreposição de sessão;
@@ -166,7 +165,7 @@ Bootstrap:
 **B. Sessão front** (worktree, tudo fora de `supabase/`), na ordem:
 1. Confirmar o PKCE no `sessionStorage`.
 2. Scaffold, CI/deploy, CSS, Shell e fontes.
-3. Auth: entrar, cadastro, código, MFA, recuperar senha, idle logout de 15 min, limpeza no logout.
+3. Auth: entrar, cadastro (senha ≥ 15), código, recuperar senha, idle logout de 15 min, limpeza no logout.
 4. Telas de dados contra o contrato, com tipos escritos à mão até a sessão A publicar os gerados.
 5. Lacunas do protótipo:
    - editar e pausar paciente;
@@ -202,14 +201,15 @@ Cada tela cobre carregando, vazio, erro e parcial, em WCAG 2.2 AA.
 ## Verificação
 - `supabase test db` verde. Advisors de security limpos.
 - `npm run typecheck && npm test && npm run build`.
-- Preview: convite → cadastro → código → MFA → paciente com consentimento → agendar → evolução com risco 2 → PHQ-A com foto → ficha.
+- Preview: convite → cadastro → código → paciente com consentimento → agendar → evolução com risco 2 → PHQ-A com foto → ficha.
 - Testes negativos:
   - a terapeuta B não vê os pacientes da A;
   - a admin não vê pacientes alheios;
-  - aal1 recebe lista vazia.
 - Recarregar a aba mantém a sessão. Fechar a aba pede login. 15 min parado desloga.
 
 ## Riscos aceitos
+- **Sem segundo fator**: senha é a única barreira; senha vazada = acesso aos pacientes daquela terapeuta. TOTP seria grátis no Free; religar = 1 migration (política restritiva aal2) + telas de MFA.
+- Operador do Supabase (Owners da organização) vê todos os dados pelo painel; RLS não protege contra ele.
 - XSS: o token fica em `sessionStorage`. Mitigação: CSP por meta tag, nenhum script de terceiros, fontes locais.
 - Timeout de sessão no servidor e checagem de senha vazada só existem no Pro. No Free, ficam no cliente.
 - Free sem backup: Action diário. As fotos ficam pendentes.

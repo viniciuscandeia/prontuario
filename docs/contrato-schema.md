@@ -21,7 +21,6 @@ Claims no JWT (Custom Access Token hook `private.custom_access_token_hook`, lê 
 |---|---|---|
 | `clinica_id` | uuid (texto) | `membro.clinica_id` |
 | `papel` | `'admin' \| 'terapeuta'` | `membro.papel` |
-| `aal` | `'aal1' \| 'aal2'` | Supabase Auth |
 
 Sem membro ativo → claims ausentes → toda política falha fechada.
 
@@ -39,9 +38,6 @@ Políticas (todas `to authenticated`, nada para `anon`):
 -- permissiva, por ação (select/insert/update/delete), USING + WITH CHECK:
 clinica_id   = ((select auth.jwt()) ->> 'clinica_id')::uuid
 and terapeuta_id = (select auth.uid())
-
--- restritiva, em toda tabela e em storage.objects:
-((select auth.jwt()) ->> 'aal') = 'aal2'
 ```
 Admin **não** enxerga pacientes de outras terapeutas. Admin só tem poder extra em `convite` e `membro`.
 
@@ -93,7 +89,7 @@ Fluxo de cadastro:
 2. Trigger `after insert on auth.users` (`private.ao_criar_usuario`): cria `membro` com `papel` do convite,
    `nome_exibicao = raw_user_meta_data->>'nome'` (só exibição; nunca usado em autorização) e marca `usado_em`.
 3. Front: `signUp({ email, password, options: { data: { nome } } })` → e-mail com código de 6 dígitos →
-   `verifyOtp({ email, token, type: 'signup' })` → enroll MFA TOTP → `aal2`.
+   `verifyOtp({ email, token, type: 'signup' })` → sessão ativa. **Sem MFA** (decisão do usuário em 2026-12-04; ver Riscos em `docs/plano.md`).
 
 ### paciente  *(escopo)*
 ```sql
@@ -202,7 +198,7 @@ conteudo     jsonb not null          -- forma do formulário de evolução (livr
 atualizado_em timestamptz not null default now()
 pk (usuario_id, paciente_id)
 ```
-Política: `usuario_id = auth.uid()` (+ aal2). Front faz `upsert` com debounce ~1 s; apaga ao salvar/descartar.
+Política: `usuario_id = auth.uid()` Front faz `upsert` com debounce ~1 s; apaga ao salvar/descartar.
 
 ### instrumento  *(catálogo, só leitura)*
 ```sql
@@ -311,7 +307,7 @@ Formato dos `jsonb` fica definido pela sessão de banco no comentário da funç�
 - Bucket `aplicacao-foto`: privado, 5 MB, `image/jpeg, image/png, image/webp`.
 - Caminho: `{clinica_id}/{terapeuta_id}/{uuid}.jpg` (sem nome de paciente).
 - Políticas em `storage.objects`: `bucket_id = 'aplicacao-foto'` e
-  `(storage.foldername(name))[1] = jwt.clinica_id` e `[2] = auth.uid()::text`; restritiva aal2.
+  `(storage.foldername(name))[1] = jwt.clinica_id` e `[2] = auth.uid()::text`.
 - Front: re-encode no canvas (lado maior 1600 px, JPEG 0,8; remove EXIF) antes do upload; exibe via `createSignedUrl(path, 60)`.
 
 ## Códigos de erro que o front trata
@@ -319,5 +315,5 @@ Formato dos `jsonb` fica definido pela sessão de banco no comentário da funç�
 |---|---|---|
 | `23P01` | sobreposição de sessão | "Já existe sessão nesse horário. Escolha outro horário." |
 | `23514` | check (ex.: risco 2 sem combinados, domingo) | mensagem do campo correspondente |
-| `42501` | sem permissão / aal1 | redireciona para MFA |
+| `42501` | sem permissão | "Você não tem acesso a este registro." (e volta ao Painel) |
 | `P0001` | triggers de validação | texto da exceção (pt-BR, escrito pela sessão de banco) |
