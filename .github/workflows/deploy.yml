@@ -1,0 +1,48 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          # Página de projeto do GitHub Pages: o app fica em /<repositório>/.
+          BASE_PATH: /${{ github.event.repository.name }}/
+          # Chave publishable: pública por desenho; a proteção é a RLS.
+          VITE_SUPABASE_URL: https://ftiwznblfmwmjdugvmea.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_bDMzlFZfXL0WfduMvlSyxg_8S9noPcl
+      # SPA no Pages: rota desconhecida cai no 404.html, que é o próprio app.
+      - run: cp dist/index.html dist/404.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
