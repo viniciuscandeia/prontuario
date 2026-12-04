@@ -7,16 +7,18 @@ import { Grafico, Viewer } from '../componentes/Grafico'
 import { Icone } from '../componentes/Icone'
 import { useAviso } from '../componentes/Toast'
 import { api } from '../lib/api'
-import type { Aplicacao, CodigoInstrumento, Evolucao, Objetivo, Paciente, Situacao, TipoAcompanhamento } from '../lib/contrato'
+import { VERSAO_TERMO, type Aplicacao, type CanalConsentimento, type CodigoInstrumento, type Evolucao, type Objetivo, type Paciente, type Situacao, type TipoAcompanhamento } from '../lib/contrato'
 import { ddmm, ddmmaaaa, hoje, idadeTexto, mesAno } from '../lib/datas'
 import {
   idadeDe,
   primeiroNome,
   principal,
+  temFotoAutorizada,
   useAcao,
   useAcompanhamentos,
   useAplicacaoDominios,
   useAplicacoes,
+  useConsentimentos,
   useEvolucaoObjetivos,
   useEvolucoes,
   useObjetivos,
@@ -25,7 +27,7 @@ import {
 } from '../lib/dados'
 import { CODIGOS, INSTRUMENTOS, rotuloOpcao } from '../lib/instrumentos'
 import { telefoneExibicao, traduzirErro } from '../lib/regras'
-import { ChipRisco, estadoEvolucao, HUMOR, textoAcompanhamento, TIPO } from './comum'
+import { ChipRisco, estadoEvolucao, HUMOR, Retificada, textoAcompanhamento, TIPO } from './comum'
 import { BlocoObjetivos } from './Plano'
 
 export default function Ficha() {
@@ -124,6 +126,7 @@ function Conteudo({ p, resp, respErro, nova }: { p: Paciente; resp: ReturnType<t
             </p>
           )}
           {p.escola && <p className="resp-line meta">Escola: {p.escola}</p>}
+          <FotoAutorizada p={p} responsavelId={resp?.id} />
         </div>
         <div className="tl-actions">
           <button type="button" className="btn btn-ghost" onClick={() => navigate(`/pacientes/${p.id}/editar`)}>
@@ -197,6 +200,7 @@ function CartaoEvolucao({ e, titulo, nova, painel }: { e: Evolucao; titulo: stri
         <span className="row-title">{titulo}</span>
         {!painel && <span className="meta num">{ddmm(e.data)}</span>}
       </div>
+      <Retificada e={e} />
       <ChipRisco risco={e.risco} />
       <p className="evo-text">{e.temas}</p>
       {e.intervencoes && (
@@ -576,5 +580,55 @@ function Acompanhamentos({ p }: { p: Paciente }) {
         </Estado>
       </div>
     </section>
+  )
+}
+
+/** Autorização do responsável para fotografar as folhas (consentimento 'registro_foto'). */
+function FotoAutorizada({ p, responsavelId }: { p: Paciente; responsavelId?: string }) {
+  const avisar = useAviso()
+  const cons = useConsentimentos()
+  const autorizar = useAcao(api.autorizarFoto, ['consentimento'])
+  const [abrindo, setAbrindo] = useState(false)
+  const [canal, setCanal] = useState<CanalConsentimento>('presencial_assinado')
+  const [erro, setErro] = useState('')
+  if (!cons.isSuccess) return null
+  if (temFotoAutorizada(cons.data, p.id)) return <p className="resp-line meta">Foto das folhas: autorizada pelo responsável.</p>
+  if (!abrindo)
+    return (
+      <p className="resp-line meta">
+        Foto das folhas: sem autorização.{' '}
+        {responsavelId && (
+          <button type="button" className="btn btn-text" onClick={() => (setAbrindo(true), focar('fa-canal'))}>
+            Registrar autorização
+          </button>
+        )}
+      </p>
+    )
+  const salvar = (e: FormEvent) => {
+    e.preventDefault()
+    autorizar.mutate([p.id, responsavelId!, canal, VERSAO_TERMO], {
+      onSuccess: () => (setAbrindo(false), avisar(`Autorização de foto registrada para ${p.nome}.`)),
+      onError: (err) => setErro(traduzirErro(err).mensagem),
+    })
+  }
+  return (
+    <form className="add-row" noValidate onSubmit={salvar}>
+      <label className="label basis-full" htmlFor="fa-canal">
+        O responsável autorizou fotografar as folhas dos instrumentos. Como foi dado?
+      </label>
+      <select id="fa-canal" className="input" value={canal} onChange={(e) => setCanal(e.target.value as CanalConsentimento)}>
+        <option value="presencial_assinado">Termo assinado presencialmente</option>
+        <option value="digital">Aceite digital</option>
+      </select>
+      <button type="button" className="btn btn-ghost" onClick={() => (setAbrindo(false), setErro(''))}>
+        Cancelar
+      </button>
+      <button type="submit" className="btn btn-tonal" disabled={autorizar.isPending}>
+        Registrar
+      </button>
+      <div className="basis-full">
+        <ErroCampo id="fa-e" erro={erro} />
+      </div>
+    </form>
   )
 }

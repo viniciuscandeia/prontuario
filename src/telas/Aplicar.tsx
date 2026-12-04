@@ -9,7 +9,7 @@ import { useAviso } from '../componentes/Toast'
 import { api } from '../lib/api'
 import type { CodigoInstrumento } from '../lib/contrato'
 import { hoje } from '../lib/datas'
-import { idadeDe, primeiroNome, useAplicacoes, usePacientes } from '../lib/dados'
+import { idadeDe, primeiroNome, temFotoAutorizada, useAplicacoes, useConsentimentos, usePacientes } from '../lib/dados'
 import { CODIGOS, faixa, INSTRUMENTOS, rotuloOpcao } from '../lib/instrumentos'
 import { ORDEM_APLICACAO, primeiroErro, somaDominios, traduzirErro, validarAplicacao, type CampoAplicacao, type Erros } from '../lib/regras'
 import { estadoEvolucao, rotuloVoltar, Voltar } from './comum'
@@ -41,6 +41,7 @@ export default function Aplicar() {
   const voltar = st.voltar ?? '/avaliacoes'
   const pac = usePacientes()
   const apl = useAplicacoes()
+  const cons = useConsentimentos()
   const hj = hoje()
   const [f, setF] = useState({ paciente: st.pacienteId ?? '', codigo: '' as CodigoInstrumento | '', data: hj, pontuacao: '', item9: '', dominios: [] as string[] })
   const [foto, setFoto] = useState<{ blob: Blob; url: string } | null>(null)
@@ -56,6 +57,8 @@ export default function Aplicar() {
   const I = INSTRUMENTOS[codigo]
   const p = pac.data?.find((x) => x.id === f.paciente)
   const primeiro = p ? primeiroNome(p.nome) : ''
+  // Sem leitura dos consentimentos, deixa enviar: o banco recusa (P0001) e a foto é apagada.
+  const fotoBloqueada = !!f.paciente && cons.isSuccess && !temFotoAutorizada(cons.data, f.paciente)
 
   const mudar = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => {
     setF((x) => ({ ...x, [k]: v }))
@@ -102,7 +105,7 @@ export default function Aplicar() {
     setSalvando(true)
     let path: string | null = null
     try {
-      if (foto) path = await api.enviarFoto(foto.blob, conta.clinicaId, conta.usuarioId)
+      if (foto && !fotoBloqueada) path = await api.enviarFoto(foto.blob, conta.clinicaId, conta.usuarioId)
       const pontuacao = total ?? 0
       await api.registrarAplicacao({
         paciente_id: f.paciente,
@@ -116,7 +119,7 @@ export default function Aplicar() {
       await qc.invalidateQueries({ predicate: (q) => ['aplicacao', 'aplicacao_dominio', 'acompanhamento'].includes(q.queryKey[0] as string) })
       if (codigo === 'PHQ-A' && Number(f.item9) > 0) {
         navigate('/evolucoes/nova', {
-          state: estadoEvolucao(f.paciente, voltar, undefined, `Item 9 positivo no PHQ-A de ${primeiro}. Registre a avaliação de risco nesta evolução.`),
+          state: estadoEvolucao(f.paciente, voltar, undefined, 'item9'),
         })
         return
       }
@@ -228,6 +231,11 @@ export default function Aplicar() {
                 <ErroCampo id="a-dominios-e" erro={erros.dominios} />
               </fieldset>
             )}
+            {fotoBloqueada ? (
+              <p className="note m0">
+                O responsável por {primeiro} não autorizou foto das folhas. Para anexar, registre a autorização na ficha do paciente.
+              </p>
+            ) : (
             <Campo id="a-foto" rotulo="Foto da folha" opcional dica="Fotografe a folha preenchida ou escolha da galeria. Fica na ficha para comparar com as outras aplicações." erro={fotoErro}>
               {(a) => (
                 <>
@@ -243,6 +251,7 @@ export default function Aplicar() {
                 </>
               )}
             </Campo>
+            )}
             {codigo === 'PHQ-A' && (
               <Campo id="a-item9" rotulo="Item 9: pensamentos de que seria melhor estar morto ou de se machucar" erro={erros.item9}>
                 {(a) => (

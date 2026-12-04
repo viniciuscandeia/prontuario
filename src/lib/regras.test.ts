@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import type { FormEvolucao } from './contrato'
 import { somarDias } from './datas'
 import {
-  destinoGuarda,
   diasSemEvolucao,
   frequenciaEmQueda,
   MSG_SOBREPOSICAO,
@@ -19,19 +18,20 @@ import {
   validarCodigo,
   validarEvolucao,
   validarPaciente,
+  vigentes,
   type FormPaciente,
 } from './regras'
 
 const HOJE = '2026-12-04' // sexta
 
 describe('validações de auth', () => {
-  it('cadastro exige nome, e-mail válido e senha de 8+', () => {
-    expect(validarCadastro({ nome: '', email: 'x', senha: '1234567' })).toEqual({
+  it('cadastro exige nome, e-mail válido e senha de 15+', () => {
+    expect(validarCadastro({ nome: '', email: 'x', senha: '12345678901234' })).toEqual({
       nome: 'Informe seu nome.',
       email: 'Use um e-mail no formato nome@exemplo.com.',
-      senha: 'Use pelo menos 8 caracteres.',
+      senha: 'Use pelo menos 15 caracteres.',
     })
-    expect(validarCadastro({ nome: 'Ana', email: ' ana@ex.com ', senha: '12345678' })).toEqual({})
+    expect(validarCadastro({ nome: 'Ana', email: ' ana@ex.com ', senha: 'cavalo bateria grampo' })).toEqual({})
   })
   it('código tem 6 dígitos, espaços ignorados', () => {
     expect(validarCodigo('123 456')).toBeUndefined()
@@ -163,13 +163,6 @@ describe('sem evolução há 7 dias ou mais', () => {
   })
 })
 
-describe('guarda aal2', () => {
-  it('sem sessão vai para entrar', () => expect(destinoGuarda(null)).toBe('entrar'))
-  it('aal1 sem fator cadastra MFA', () => expect(destinoGuarda({ aal: 'aal1', temFator: false })).toBe('mfa-cadastro'))
-  it('aal1 com fator pede código', () => expect(destinoGuarda({ aal: 'aal1', temFator: true })).toBe('mfa'))
-  it('aal2 entra', () => expect(destinoGuarda({ aal: 'aal2', temFator: true })).toBeNull())
-})
-
 describe('erros do banco', () => {
   it.each([
     [{ code: '23P01' }, MSG_SOBREPOSICAO, 'inicio'],
@@ -181,5 +174,16 @@ describe('erros do banco', () => {
     expect(t.mensagem).toMatch(msg)
     expect(t.campo).toBe(campo)
   })
-  it('42501 marca permissão', () => expect(traduzirErro({ code: '42501' }).permissao).toBe(true))
+  it('42501 é falta de acesso', () => expect(traduzirErro({ code: '42501' })).toEqual({ mensagem: 'Você não tem acesso a este registro.', permissao: true }))
+})
+
+describe('prontuário imutável', () => {
+  it('a retificação substitui a original na lista', () => {
+    const l = [
+      { id: 'b', retifica_id: 'a' },
+      { id: 'a', retifica_id: null },
+      { id: 'c' },
+    ]
+    expect(vigentes(l).map((x) => x.id)).toEqual(['b', 'c'])
+  })
 })

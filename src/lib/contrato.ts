@@ -97,6 +97,8 @@ export interface Evolucao extends Escopo, Datas {
   id: Uuid
   paciente_id: Uuid
   sessao_id: Uuid | null
+  /** Esta linha corrige outra (retificação). */
+  retifica_id?: Uuid | null
   data: DataISO
   duracao_min: Duracao
   tipo: TipoAtendimento
@@ -122,6 +124,7 @@ export interface Aplicacao extends Escopo {
   pontuacao: number
   item9: number | null
   foto_path: string | null
+  retifica_id?: Uuid | null
   criado_em: Instante
 }
 
@@ -129,6 +132,19 @@ export interface AplicacaoDominio extends Escopo {
   aplicacao_id: Uuid
   dominio: number
   contagem: number
+}
+
+export type FinalidadeConsentimento = 'tratamento' | 'registro_foto'
+
+export interface Consentimento extends Escopo {
+  id: Uuid
+  paciente_id: Uuid
+  responsavel_id: Uuid
+  finalidade: FinalidadeConsentimento
+  versao_texto: string
+  canal: CanalConsentimento
+  concedido_em: Instante
+  revogado_em: Instante | null
 }
 
 export interface Acompanhamento extends Escopo, Datas {
@@ -157,14 +173,17 @@ export interface SessaoPendente {
 export interface FrequenciaSemanal {
   paciente_id: Uuid
   semana: DataISO
+  /** Sessões passadas com presença informada (realizada, falta, falta sem aviso ou com evolução). */
   previstas: number
   presentes: number
+  /** Passadas, ainda 'agendada' e sem evolução: fora do denominador. */
+  nao_informadas: number
   percentual: number | null
 }
 
-// ---- Formatos de entrada das RPCs ----
-// O contrato deixa o jsonb para a sessão de banco. Formato assumido aqui (também nas notas
-// compartilhadas); ajustar quando os tipos gerados chegarem.
+// ---- Entradas das RPCs ----
+// Forma usada pelas telas; api.ts traduz para os parâmetros nomeados p_* do contrato.
+// Trocar pelos tipos gerados (database.types.ts) quando chegarem.
 
 export interface CriarPacienteEntrada {
   nome: string
@@ -173,7 +192,7 @@ export interface CriarPacienteEntrada {
   queixa: string
   inicio?: DataISO
   responsavel: { nome: string; parentesco: string; telefone: string | null }
-  consentimento: { versao_texto: string; canal: CanalConsentimento }
+  consentimento: { versao_texto: string; canal: CanalConsentimento; foto: boolean }
 }
 
 export interface AgendarSessaoEntrada {

@@ -6,6 +6,7 @@ import type {
   Acompanhamento,
   Aplicacao,
   AplicacaoDominio,
+  Consentimento,
   Convite,
   Evolucao,
   FrequenciaSemanal,
@@ -206,6 +207,16 @@ const acompanhamentos: Acompanhamento[] = [
   { id: uuid(), paciente_id: 'p-tomas', tipo: 'reaplicacao', instrumento_codigo: 'PHQ-A', previsto_para: rel('2026-12-17'), descricao: null, concluido_em: null, ...esc, ...carimbo() },
 ]
 
+const C = (pid: string, finalidade: Consentimento['finalidade']): Consentimento => ({
+  id: uuid(), paciente_id: pid, responsavel_id: responsaveis.find((x) => x.paciente_id === pid)!.id, finalidade,
+  versao_texto: 'termo-v1-2026-12', canal: 'presencial_assinado', concedido_em: agoraISO(), revogado_em: null, ...esc,
+})
+// Lívia e Helena sem autorização de foto, para exercitar a tela.
+const consentimentos: Consentimento[] = [
+  ...pacientes.map((p) => C(p.id, 'tratamento')),
+  ...['p-rafael', 'p-tomas', 'p-cecilia'].map((pid) => C(pid, 'registro_foto')),
+]
+
 const convites: Convite[] = [
   { id: uuid(), clinica_id: CLINICA, email: 'beatriz.lima@exemplo.com', papel: 'terapeuta', expira_em: new Date(Date.now() + 5 * 864e5).toISOString(), usado_em: null, criado_por: EU, criado_em: agoraISO() },
 ]
@@ -223,10 +234,10 @@ async function q<T>(nome: string, f: () => T): Promise<T> {
 }
 
 // ---------- auth simulado ----------
-// Senha "errada" falha; código "000000" falha; e-mail começando com "novo" não tem MFA ainda.
+// Senha "errada" falha; código "000000" falha.
 // Chave própria: o cliente supabase-js também sobe e apagaria uma sessão inválida em 'sb-prontuario-auth'.
 const CHAVE = 'prontuario:mock-auth'
-interface EstadoMock { email: string; nome: string; aal: 'aal1' | 'aal2'; temFator: boolean }
+interface EstadoMock { email: string; nome: string }
 const ouvintes = new Set<() => void>()
 const lerAuth = (): EstadoMock | null => JSON.parse(sessionStorage.getItem(CHAVE) ?? 'null')
 function gravarAuth(e: EstadoMock | null) {
@@ -235,11 +246,6 @@ function gravarAuth(e: EstadoMock | null) {
   ouvintes.forEach((f) => setTimeout(f, 0))
 }
 const pendente: { email: string; nome: string } = { email: '', nome: '' }
-const QR = 'data:image/svg+xml;utf-8,' + encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21" shape-rendering="crispEdges">' +
-    Array.from({ length: 21 * 21 }, (_, i) => ((i * 7919) % 13 < 6 ? `<rect x="${i % 21}" y="${Math.floor(i / 21)}" width="1" height="1"/>` : '')).join('') +
-    '</svg>',
-)
 const codigoOk = async (c: string, code: string) => {
   await espera()
   if (c.replace(/\s/g, '') === '000000') erro(code, 'Token has expired or is invalid')
@@ -252,10 +258,14 @@ function frequencia(): FrequenciaSemanal[] {
     if (s.status === 'cancelada' || !fim(s)) continue
     const semana = segundaDe(s.data)
     const k = s.paciente_id + semana
-    const f = m.get(k) ?? { paciente_id: s.paciente_id, semana, previstas: 0, presentes: 0, percentual: null }
-    f.previstas++
-    if (s.status === 'realizada' || evolucoes.some((e) => e.sessao_id === s.id)) f.presentes++
-    f.percentual = Math.round((f.presentes / f.previstas) * 100)
+    const f = m.get(k) ?? { paciente_id: s.paciente_id, semana, previstas: 0, presentes: 0, nao_informadas: 0, percentual: null }
+    const comEvolucao = evolucoes.some((e) => e.sessao_id === s.id)
+    if (s.status === 'agendada' && !comEvolucao) f.nao_informadas++
+    else {
+      f.previstas++
+      if (s.status === 'realizada' || comEvolucao) f.presentes++
+    }
+    f.percentual = f.previstas ? Math.round((f.presentes / f.previstas) * 100) : null
     m.set(k, f)
   }
   return [...m.values()]
@@ -281,7 +291,7 @@ export const apiMock: Api = {
     async conta(): Promise<Conta | null> {
       const e = lerAuth()
       if (!e) return null
-      return { usuarioId: EU, email: e.email, nome: e.nome, papel: 'admin', clinicaId: CLINICA, garantia: { aal: e.aal, temFator: e.temFator } }
+      return { usuarioId: EU, email: e.email, nome: e.nome, papel: 'admin', clinicaId: CLINICA }
     },
     aoMudar(cb) {
       ouvintes.add(cb)
@@ -290,7 +300,7 @@ export const apiMock: Api = {
     async entrar(email, senha) {
       await espera()
       if (senha === 'errada') erro('invalid_credentials', 'Invalid login credentials')
-      gravarAuth({ email, nome: 'Ana Moreira', aal: 'aal1', temFator: !email.startsWith('novo') })
+      gravarAuth({ email, nome: 'Ana Moreira' })
     },
     async cadastrar(nome, email) {
       await espera()
@@ -298,27 +308,15 @@ export const apiMock: Api = {
     },
     async confirmarCadastro(email, codigo) {
       await codigoOk(codigo, 'otp_expired')
-      gravarAuth({ email, nome: pendente.nome || 'Ana Moreira', aal: 'aal1', temFator: false })
+      gravarAuth({ email, nome: pendente.nome || 'Ana Moreira' })
     },
     reenviarCadastro: () => espera(),
     pedirRecuperacao: () => espera(),
     async confirmarRecuperacao(email, codigo) {
       await codigoOk(codigo, 'otp_expired')
-      gravarAuth({ email, nome: 'Ana Moreira', aal: 'aal1', temFator: true })
+      gravarAuth({ email, nome: 'Ana Moreira' })
     },
     novaSenha: () => espera(),
-    async iniciarMfa() {
-      await espera()
-      return { factorId: 'f-mock', qr: QR, segredo: 'JBSWY3DPEHPK3PXP' }
-    },
-    async confirmarMfa(_f, codigo) {
-      await codigoOk(codigo, 'mfa_verification_failed')
-      gravarAuth({ ...lerAuth()!, aal: 'aal2', temFator: true })
-    },
-    async desafiarMfa(codigo) {
-      await codigoOk(codigo, 'mfa_verification_failed')
-      gravarAuth({ ...lerAuth()!, aal: 'aal2' })
-    },
     async sair() {
       gravarAuth(null)
     },
@@ -336,6 +334,7 @@ export const apiMock: Api = {
   aplicacaoDominios: () => q('aplicacaoDominios', () => dominios),
   acompanhamentos: () => q('acompanhamentos', () => [...acompanhamentos].sort((a, b) => a.previsto_para.localeCompare(b.previsto_para))),
   convites: () => q('convites', () => convites.filter((c) => !c.usado_em)),
+  consentimentos: () => q('consentimentos', () => consentimentos.filter((c) => !c.revogado_em)),
   rascunho: (pid) => q('rascunho', () => rascunhos.get(pid) ?? null),
 
   criarPaciente: (e) =>
@@ -343,6 +342,8 @@ export const apiMock: Api = {
       const id = uuid()
       pacientes.push({ id, nome: e.nome, nascimento: e.nascimento, escola: e.escola, queixa: e.queixa, inicio: e.inicio ?? HOJE, situacao: 'ativo', situacao_nota: null, pausa_ate: null, ...esc, ...carimbo() })
       responsaveis.push({ id: uuid(), paciente_id: id, ...e.responsavel, principal: true, ...esc, ...carimbo() })
+      consentimentos.push(C(id, 'tratamento'))
+      if (e.consentimento.foto) consentimentos.push(C(id, 'registro_foto'))
       return id
     }),
   atualizarPaciente: (id, e) => q('atualizarPaciente', () => void Object.assign(pacientes.find((p) => p.id === id)!, e)),
@@ -383,6 +384,8 @@ export const apiMock: Api = {
   registrarAplicacao: (e) =>
     q('registrarAplicacao', () => {
       const I = INSTRUMENTOS[e.instrumento_codigo]
+      if (e.foto_path && !consentimentos.some((c) => c.paciente_id === e.paciente_id && c.finalidade === 'registro_foto' && !c.revogado_em))
+        erro('P0001', 'Sem consentimento do responsável para registrar foto.')
       if (e.pontuacao > I.maximo) erro('P0001', `Pontuação acima do máximo do ${I.nome} (${I.maximo}).`)
       if ((e.instrumento_codigo === 'PHQ-A') !== (e.item9 !== null)) erro('23514', 'new row for relation "aplicacao" violates check constraint "ck_aplicacao_item9_phq_a"')
       const id = uuid()
@@ -406,5 +409,7 @@ export const apiMock: Api = {
       if (convites.some((c) => c.email === email.toLowerCase() && !c.usado_em)) erro('23505', 'duplicate key value violates unique constraint')
       convites.unshift({ id: uuid(), clinica_id: CLINICA, email: email.toLowerCase(), papel, expira_em: new Date(Date.now() + 7 * 864e5).toISOString(), usado_em: null, criado_por: EU, criado_em: agoraISO() })
     }),
+  autorizarFoto: (pid, responsavel_id, canal, versao_texto) =>
+    q('autorizarFoto', () => void consentimentos.push({ ...C(pid, 'registro_foto'), responsavel_id, canal, versao_texto })),
   apagarConvite: (id) => q('apagarConvite', () => void convites.splice(convites.findIndex((c) => c.id === id), 1)),
 }

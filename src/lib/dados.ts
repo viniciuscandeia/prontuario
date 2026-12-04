@@ -3,19 +3,24 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Paciente, Responsavel, Uuid } from './contrato'
 import { api } from './api'
 import { idade, idadeTexto, hoje } from './datas'
+import { vigentes } from './regras'
 
 export const usePacientes = () => useQuery({ queryKey: ['paciente'], queryFn: api.pacientes })
 export const useResponsaveis = () => useQuery({ queryKey: ['responsavel'], queryFn: api.responsaveis })
 export const useObjetivos = () => useQuery({ queryKey: ['objetivo'], queryFn: api.objetivos })
-export const useEvolucoes = () => useQuery({ queryKey: ['evolucao'], queryFn: api.evolucoes })
+export const useEvolucoes = () => useQuery({ queryKey: ['evolucao'], queryFn: api.evolucoes, select: vigentes })
 export const useEvolucaoObjetivos = () => useQuery({ queryKey: ['evolucao_objetivo'], queryFn: api.evolucaoObjetivos })
 export const useSessoes = (de: string, ate: string) => useQuery({ queryKey: ['sessao', de, ate], queryFn: () => api.sessoes(de, ate) })
 export const useSessoesPendentes = () => useQuery({ queryKey: ['sessao', 'pendente'], queryFn: api.sessoesPendentes })
 export const useFrequencia = (desde: string) => useQuery({ queryKey: ['sessao', 'frequencia', desde], queryFn: () => api.frequencia(desde) })
-export const useAplicacoes = () => useQuery({ queryKey: ['aplicacao'], queryFn: api.aplicacoes })
+export const useAplicacoes = () => useQuery({ queryKey: ['aplicacao'], queryFn: api.aplicacoes, select: vigentes })
 export const useAplicacaoDominios = () => useQuery({ queryKey: ['aplicacao_dominio'], queryFn: api.aplicacaoDominios })
 export const useAcompanhamentos = () => useQuery({ queryKey: ['acompanhamento'], queryFn: api.acompanhamentos })
 export const useConvites = () => useQuery({ queryKey: ['convite'], queryFn: api.convites })
+export const useConsentimentos = () => useQuery({ queryKey: ['consentimento'], queryFn: api.consentimentos })
+/** Autorização ativa do responsável para fotografar as folhas dos instrumentos. */
+export const temFotoAutorizada = (l: { paciente_id: string; finalidade: string; revogado_em: string | null }[] | undefined, pid: string) =>
+  !!l?.some((c) => c.paciente_id === pid && c.finalidade === 'registro_foto' && !c.revogado_em)
 
 /** Mutação que invalida as tabelas informadas ao terminar (com sucesso ou não). */
 export function useAcao<A extends unknown[], R>(fn: (...a: A) => Promise<R>, tabelas: string[]) {

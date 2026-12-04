@@ -24,10 +24,10 @@ import type {
   StatusSessao,
   TipoAcompanhamento,
   CodigoInstrumento,
+  Consentimento,
   Uuid,
 } from './contrato'
 import { BUCKET_FOTO } from './contrato'
-import type { Garantia } from './regras'
 import { STORAGE_KEY, supabase } from './supabase'
 
 export interface Conta {
@@ -36,13 +36,6 @@ export interface Conta {
   nome: string
   papel: Papel | null
   clinicaId: Uuid | null
-  garantia: Garantia
-}
-
-export interface MfaNovo {
-  factorId: string
-  qr: string
-  segredo: string
 }
 
 export type NovaEvolucao = Omit<Evolucao, 'id' | 'clinica_id' | 'terapeuta_id' | 'criado_em' | 'atualizado_em'>
@@ -70,9 +63,6 @@ export interface Api {
     pedirRecuperacao(email: string): Promise<void>
     confirmarRecuperacao(email: string, codigo: string): Promise<void>
     novaSenha(senha: string): Promise<void>
-    iniciarMfa(): Promise<MfaNovo>
-    confirmarMfa(factorId: string, codigo: string): Promise<void>
-    desafiarMfa(codigo: string): Promise<void>
     sair(): Promise<void>
   }
   pacientes(): Promise<Paciente[]>
@@ -87,6 +77,7 @@ export interface Api {
   aplicacaoDominios(): Promise<AplicacaoDominio[]>
   acompanhamentos(): Promise<Acompanhamento[]>
   convites(): Promise<Convite[]>
+  consentimentos(): Promise<Consentimento[]>
   rascunho(pacienteId: Uuid): Promise<RascunhoEvolucao | null>
 
   criarPaciente(e: CriarPacienteEntrada): Promise<Uuid>
@@ -107,6 +98,8 @@ export interface Api {
   concluirAcompanhamento(id: Uuid, concluido: boolean): Promise<void>
   criarConvite(email: string, papel: Papel): Promise<void>
   apagarConvite(id: Uuid): Promise<void>
+  /** Consentimento 'registro_foto' para paciente já cadastrado, dado pelo responsável principal. */
+  autorizarFoto(pacienteId: Uuid, responsavelId: Uuid, canal: Consentimento['canal'], versao: string): Promise<void>
 }
 
 // ---------------- implementação real ----------------
@@ -136,7 +129,6 @@ const apiReal: Api = {
       const { data } = await db.auth.getSession()
       const s = data.session
       if (!s) return null
-      const aal = await db.auth.mfa.getAuthenticatorAssuranceLevel()
       const c = claims(s.access_token)
       return {
         usuarioId: s.user.id,
@@ -144,10 +136,6 @@ const apiReal: Api = {
         nome: String(s.user.user_metadata?.nome ?? s.user.email ?? ''),
         papel: (c.papel as Papel | undefined) ?? null,
         clinicaId: (c.clinica_id as string | undefined) ?? null,
-        garantia: {
-          aal: aal.data?.currentLevel === 'aal2' ? 'aal2' : 'aal1',
-          temFator: aal.data?.nextLevel === 'aal2',
-        },
       }
     },
     aoMudar(cb) {
@@ -177,25 +165,6 @@ const apiReal: Api = {
     async novaSenha(senha) {
       ok(await db.auth.updateUser({ password: senha }))
     },
-    async iniciarMfa() {
-      // Fator não verificado de tentativa anterior bloqueia novo enroll: remove antes.
-      const lista = ok<{ all: { id: string; factor_type: string; status: string }[] }>(await db.auth.mfa.listFactors())
-      for (const f of lista.all.filter((f) => f.factor_type === 'totp' && f.status !== 'verified'))
-        ok(await db.auth.mfa.unenroll({ factorId: f.id }))
-      const d = ok<{ id: string; totp: { qr_code: string; secret: string } }>(
-        await db.auth.mfa.enroll({ factorType: 'totp', friendlyName: `App autenticador ${Date.now()}` }),
-      )
-      return { factorId: d.id, qr: d.totp.qr_code, segredo: d.totp.secret }
-    },
-    async confirmarMfa(factorId, codigo) {
-      ok(await db.auth.mfa.challengeAndVerify({ factorId, code: codigo.replace(/\s/g, '') }))
-    },
-    async desafiarMfa(codigo) {
-      const lista = ok<{ totp: { id: string; status: string }[] }>(await db.auth.mfa.listFactors())
-      const f = lista.totp.find((x) => x.status === 'verified')
-      if (!f) throw { code: 'mfa_factor_not_found', message: 'Sem fator' }
-      ok(await db.auth.mfa.challengeAndVerify({ factorId: f.id, code: codigo.replace(/\s/g, '') }))
-    },
     async sair() {
       await db.auth.signOut({ scope: 'local' })
     },
@@ -214,10 +183,25 @@ const apiReal: Api = {
   aplicacaoDominios: async () => ok(await db.from('aplicacao_dominio').select('*')),
   acompanhamentos: async () => ok(await db.from('acompanhamento').select('*').order('previsto_para')),
   convites: async () => ok(await db.from('convite').select('*').is('usado_em', null).order('criado_em', { ascending: false })),
+  consentimentos: async () => ok(await db.from('consentimento').select('*').is('revogado_em', null)),
   rascunho: async (pacienteId) =>
     ok(await db.from('rascunho_evolucao').select('*').eq('paciente_id', pacienteId).maybeSingle()),
 
-  criarPaciente: async (e) => ok(await db.rpc('criar_paciente', { p: e })),
+  criarPaciente: async (e) =>
+    ok(
+      await db.rpc('criar_paciente', {
+        p_nome: e.nome,
+        p_nascimento: e.nascimento,
+        p_escola: e.escola,
+        p_queixa: e.queixa,
+        p_resp_nome: e.responsavel.nome,
+        p_resp_parentesco: e.responsavel.parentesco,
+        p_resp_telefone: e.responsavel.telefone,
+        p_consent_versao: e.consentimento.versao_texto,
+        p_consent_canal: e.consentimento.canal,
+        p_consent_foto: e.consentimento.foto,
+      }),
+    ),
   atualizarPaciente: async (id, e) => void ok(await db.from('paciente').update(e).eq('id', id)),
   atualizarResponsavel: async (id, e) => void ok(await db.from('responsavel').update(e).eq('id', id)),
   criarObjetivo: async (paciente_id, texto) => void ok(await db.from('objetivo').insert({ paciente_id, texto })),
@@ -237,9 +221,34 @@ const apiReal: Api = {
         .upsert({ paciente_id, conteudo, atualizado_em: new Date().toISOString() }, { onConflict: 'usuario_id,paciente_id' }),
     ),
   apagarRascunho: async (pacienteId) => void ok(await db.from('rascunho_evolucao').delete().eq('paciente_id', pacienteId)),
-  agendarSessoes: async (e, semanas) => ok(await db.rpc('agendar_sessoes', { p: e, semanas })),
+  async agendarSessoes(e, semanas) {
+    const r = ok<unknown[]>(
+      await db.rpc('agendar_sessoes', {
+        p_paciente_id: e.paciente_id,
+        p_data: e.data,
+        p_inicio: e.inicio,
+        p_duracao_min: e.duracao_min,
+        p_tipo: e.tipo,
+        p_nota: e.nota,
+        p_semanas: semanas,
+      }),
+    )
+    // setof uuid: PostgREST devolve os valores; aceita também [{ agendar_sessoes: id }].
+    return r.map((x) => (typeof x === 'string' ? x : (Object.values(x as object)[0] as string)))
+  },
   atualizarSessao: async (id, status) => void ok(await db.from('sessao').update({ status }).eq('id', id)),
-  registrarAplicacao: async (e) => ok(await db.rpc('registrar_aplicacao', { p: e })),
+  registrarAplicacao: async (e) =>
+    ok(
+      await db.rpc('registrar_aplicacao', {
+        p_paciente_id: e.paciente_id,
+        p_instrumento_codigo: e.instrumento_codigo,
+        p_data: e.data,
+        p_pontuacao: e.dominios ? null : e.pontuacao,
+        p_item9: e.item9,
+        p_dominios: e.dominios,
+        p_foto_path: e.foto_path,
+      }),
+    ),
   async enviarFoto(foto, clinicaId, usuarioId) {
     const path = `${clinicaId}/${usuarioId}/${crypto.randomUUID()}.jpg`
     ok(await db.storage.from(BUCKET_FOTO).upload(path, foto, { contentType: 'image/jpeg', upsert: false }))
@@ -254,6 +263,8 @@ const apiReal: Api = {
     void ok(await db.from('acompanhamento').update({ concluido_em: concluido ? new Date().toISOString() : null }).eq('id', id)),
   criarConvite: async (email, papel) => void ok(await db.from('convite').insert({ email: email.trim().toLowerCase(), papel })),
   apagarConvite: async (id) => void ok(await db.from('convite').delete().eq('id', id)),
+  autorizarFoto: async (paciente_id, responsavel_id, canal, versao_texto) =>
+    void ok(await db.from('consentimento').insert({ paciente_id, responsavel_id, finalidade: 'registro_foto', canal, versao_texto })),
 }
 
 export const api: Api = import.meta.env.VITE_MOCK === '1' ? (await import('./api.mock')).apiMock : apiReal

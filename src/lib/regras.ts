@@ -14,7 +14,7 @@ const vazio = (s: string | null | undefined) => !s || !s.trim()
 // ---------- Auth ----------
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-export const SENHA_MIN = 8
+export const SENHA_MIN = 15
 
 export function validarEmail(email: string): string | undefined {
   if (vazio(email)) return 'Informe o e-mail.'
@@ -43,21 +43,6 @@ export function validarCadastro(f: { nome: string; email: string; senha: string 
 function limpar<T extends Erros>(e: T): T {
   for (const k of Object.keys(e)) if (!e[k]) delete e[k]
   return e
-}
-
-// ---------- Guarda de rota (MFA obrigatório) ----------
-
-export interface Garantia {
-  aal: 'aal1' | 'aal2'
-  /** Há fator TOTP verificado? */
-  temFator: boolean
-}
-
-/** Para onde mandar quem tenta abrir uma tela clínica. `null` = pode entrar. */
-export function destinoGuarda(g: Garantia | null): 'entrar' | 'mfa-cadastro' | 'mfa' | null {
-  if (!g) return 'entrar'
-  if (g.aal === 'aal2') return null
-  return g.temFator ? 'mfa' : 'mfa-cadastro'
 }
 
 // ---------- Paciente ----------
@@ -226,13 +211,21 @@ export function diasSemEvolucao(ultima: DataISO | null, inicio: DataISO, hojeISO
 export const LIMITE_SEM_EVOLUCAO = 7
 export const semEvolucaoRecente = (dias: number) => dias >= LIMITE_SEM_EVOLUCAO
 
+// ---------- Prontuário imutável ----------
+
+/** Some com as linhas que outra retificou (retifica_id aponta a original); fica a versão vigente. */
+export function vigentes<T extends { id: string; retifica_id?: string | null }>(l: T[]): T[] {
+  const corrigidas = new Set(l.map((x) => x.retifica_id).filter(Boolean))
+  return l.filter((x) => !corrigidas.has(x.id))
+}
+
 // ---------- Erros do banco ----------
 
 export interface ErroTraduzido {
   mensagem: string
   /** Campo do formulário a destacar, quando o erro aponta um. */
   campo?: string
-  /** 42501: falta aal2 ou permissão; o app reconfere a sessão. */
+  /** 42501: sem permissão sobre o registro. */
   permissao?: boolean
 }
 
@@ -259,7 +252,7 @@ export function traduzirErro(e: unknown): ErroTraduzido {
       return { mensagem: 'Algum valor está fora do permitido. Revise o formulário.' }
     }
     case '42501':
-      return { mensagem: 'Confirme a verificação em duas etapas para continuar.', permissao: true }
+      return { mensagem: 'Você não tem acesso a este registro.', permissao: true }
     case 'P0001':
       return { mensagem: msg || 'Não foi possível salvar. Revise os dados.' }
     case '23505':
@@ -281,11 +274,8 @@ export function traduzirErroAuth(e: unknown): string {
     case 'otp_expired':
     case 'otp_disabled':
       return 'Código incorreto ou expirado. Confira o e-mail mais recente ou peça um novo código.'
-    case 'mfa_verification_failed':
-    case 'mfa_challenge_expired':
-      return 'Código incorreto. Confira o app autenticador e digite o código atual.'
     case 'weak_password':
-      return 'Senha fraca. Use pelo menos 8 caracteres, de preferência uma frase.'
+      return `Senha fraca. Use pelo menos ${SENHA_MIN} caracteres, de preferência uma frase.`
     case 'same_password':
       return 'A nova senha precisa ser diferente da anterior.'
     case 'over_email_send_rate_limit':
@@ -298,13 +288,12 @@ export function traduzirErroAuth(e: unknown): string {
     case 'hook_payload_invalid_content_type':
     case 'hook_timeout':
       return 'Cadastro só por convite. Use o e-mail que recebeu o convite.'
-    case 'insufficient_aal':
-      return 'Confirme a verificação em duas etapas antes de continuar.'
     case 'session_not_found':
     case 'refresh_token_not_found':
       return 'Sua sessão terminou. Entre de novo.'
   }
-  if (err.status === 422 || /invite|convite/i.test(err.message ?? ''))
+  // Hook "before user created" sem convite: HTTP 400 com mensagem genérica (contrato).
+  if (/invite|convite|concluir o cadastro/i.test(err.message ?? ''))
     return 'Cadastro só por convite. Use o e-mail que recebeu o convite.'
   if ((err.message ?? '').includes('fetch')) return 'Sem conexão com o servidor. Verifique a internet e tente de novo.'
   return 'Não foi possível concluir. Tente de novo em instantes.'

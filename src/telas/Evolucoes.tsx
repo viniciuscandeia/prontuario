@@ -4,7 +4,7 @@ import { Estado, Titulo } from '../componentes/Estados'
 import { Icone } from '../componentes/Icone'
 import { ddmm } from '../lib/datas'
 import { porId, useEvolucaoObjetivos, useEvolucoes, useObjetivos, usePacientes } from '../lib/dados'
-import { ChipRisco, HUMOR, TIPO } from './comum'
+import { ChipRisco, HUMOR, Retificada, TIPO } from './comum'
 
 // ponytail: lista inteira na tela; paginar ou virtualizar quando passar de ~500 evoluções.
 export default function Evolucoes() {
@@ -69,6 +69,7 @@ export default function Evolucoes() {
                           <span className="meta num">{ddmm(e.data)}</span>
                         </div>
                         <span className="row-sub">{titulo}</span>
+                        <Retificada e={e} />
                         <ChipRisco risco={e.risco} />
                         <p className="evo-text evo-clamp">{e.temas}</p>
                         {e.intervencoes && (

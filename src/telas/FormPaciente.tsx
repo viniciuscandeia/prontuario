@@ -10,10 +10,12 @@ import type { Paciente, Responsavel } from '../lib/contrato'
 import { VERSAO_TERMO } from '../lib/contrato'
 import { hoje } from '../lib/datas'
 import { primeiroNome, principal, usePacientes, useResponsaveis } from '../lib/dados'
-import { ORDEM_PACIENTE, primeiroErro, telefoneE164, telefoneExibicao, traduzirErro, validarPaciente, type CampoPaciente, type Erros, type FormPaciente as Form } from '../lib/regras'
+import { ORDEM_PACIENTE, primeiroErro, telefoneE164, telefoneExibicao, traduzirErro, validarPaciente, type CampoPaciente, type Erros, type FormPaciente as FormPacienteBase } from '../lib/regras'
 import { Voltar } from './comum'
 
 const PARENTESCOS = ['mãe', 'pai', 'avó', 'avô', 'tia', 'tio', 'madrasta', 'padrasto', 'responsável legal']
+
+type Form = FormPacienteBase & { foto: boolean }
 
 const formDe = (p?: Paciente, r?: Responsavel): Form => ({
   nome: p?.nome ?? '',
@@ -25,6 +27,7 @@ const formDe = (p?: Paciente, r?: Responsavel): Form => ({
   respTelefone: telefoneExibicao(r?.telefone ?? null),
   consentimento: false,
   canal: 'presencial_assinado',
+  foto: false,
 })
 
 export default function FormPaciente() {
@@ -82,7 +85,7 @@ function Formulario({ p, r }: { p?: Paciente; r?: Responsavel }) {
     try {
       let pid: string
       if (novo) {
-        pid = await api.criarPaciente({ ...dados, responsavel, consentimento: { versao_texto: VERSAO_TERMO, canal: f.canal } })
+        pid = await api.criarPaciente({ ...dados, responsavel, consentimento: { versao_texto: VERSAO_TERMO, canal: f.canal, foto: f.foto } })
       } else {
         pid = p.id
         await api.atualizarPaciente(p.id, dados)
@@ -162,6 +165,12 @@ function Formulario({ p, r }: { p?: Paciente; r?: Responsavel }) {
               </select>
             </div>
             <ErroCampo id="n-consentimento-e" erro={erros.consentimento} />
+            <label className="check">
+              <input type="checkbox" checked={f.foto} onChange={(e) => mudar('foto', e.target.checked)} />
+              <span>
+                O responsável também autorizou fotografar as folhas dos instrumentos aplicados <span className="meta">(opcional; dá para registrar depois na ficha)</span>.
+              </span>
+            </label>
           </fieldset>
         )}
         <ErroCampo id="n-form" erro={erros.form} />

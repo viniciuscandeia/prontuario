@@ -2,7 +2,7 @@
 import { useNavigate } from 'react-router'
 import { Icone } from '../componentes/Icone'
 import type { Acompanhamento, CodigoInstrumento, Evolucao, Sessao, TipoAtendimento, Uuid } from '../lib/contrato'
-import { ddmm, hhmm, minutos, somarDias } from '../lib/datas'
+import { dataDeInstante, ddmm, hhmm, minutos, somarDias } from '../lib/datas'
 import { INSTRUMENTOS } from '../lib/instrumentos'
 
 export const TIPO: Record<TipoAtendimento, string> = { crianca: 'Individual', resp: 'Responsáveis', familia: 'Família', escola: 'Escola' }
@@ -22,9 +22,10 @@ export interface EstadoEvolucao {
   pacienteId?: Uuid
   voltar?: string
   sessao?: Pick<Sessao, 'id' | 'data' | 'tipo' | 'duracao_min'>
-  aviso?: string
+  /** Flag, não texto: history.state vai para o disco do navegador e não leva dado clínico em claro. */
+  aviso?: 'item9'
 }
-export const estadoEvolucao = (pacienteId: Uuid, voltar: string, sessao?: EstadoEvolucao['sessao'], aviso?: string): EstadoEvolucao => ({
+export const estadoEvolucao = (pacienteId: Uuid, voltar: string, sessao?: EstadoEvolucao['sessao'], aviso?: EstadoEvolucao['aviso']): EstadoEvolucao => ({
   pacienteId,
   voltar,
   sessao: sessao && { id: sessao.id, data: sessao.data, tipo: sessao.tipo, duracao_min: sessao.duracao_min },
@@ -84,6 +85,12 @@ export function ListaAcompanhamentos(props: {
       ))}
     </ul>
   )
+}
+
+/** Marca de retificação (a linha corrige outra; a original sai da lista). */
+export function Retificada({ e }: { e: { retifica_id?: string | null; criado_em: string } }) {
+  if (!e.retifica_id) return null
+  return <span className="meta">Retificada em {ddmm(dataDeInstante(e.criado_em))}</span>
 }
 
 export function Voltar({ para, rotulo }: { para: string | number; rotulo: string }) {

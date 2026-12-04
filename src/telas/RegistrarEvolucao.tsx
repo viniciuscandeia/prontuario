@@ -197,10 +197,10 @@ export default function RegistrarEvolucao() {
         <Titulo>Registrar evolução</Titulo>
         <p className="subtitle">{p ? `Registro da sessão de ${nomeIdade(p)}.` : 'Escolha o paciente para começar.'}</p>
         <div role="status">
-          {st.aviso && (
+          {st.aviso === 'item9' && st.pacienteId === f.paciente_id && (
             <p className="field-error mt-12">
               <Icone nome="risco" p />
-              {st.aviso}
+              Item 9 positivo no PHQ-A{p ? ` de ${primeiroNome(p.nome)}` : ''}. Registre a avaliação de risco nesta evolução.
             </p>
           )}
         </div>

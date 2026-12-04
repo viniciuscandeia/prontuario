@@ -443,8 +443,6 @@ html,body{margin:0}
 .dlg{border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);padding:24px;width:min(32rem,calc(100% - 32px))}
 .dlg::backdrop{background:rgb(0 0 0 / 0.4)}
 .dlg .form{max-width:none}
-.qr{width:200px;height:200px;background:#fff;padding:8px;border-radius:10px;border:1px solid var(--line)}
-.secret{font-family:ui-monospace,monospace;font-size:0.9375rem;overflow-wrap:anywhere;user-select:all}
 .code-input{letter-spacing:0.3em;font-size:1.25rem;max-width:12rem}
 .wk-ev.is-off{opacity:0.7;text-decoration:line-through}
 .status-danger{color:var(--danger)}
