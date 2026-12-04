@@ -126,7 +126,7 @@ Fluxo de cadastro:
    `verifyOtp({ email, token, type: 'signup' })` → `updateUser({ password })` → sessão ativa.
    O `updateUser` é obrigatório: um segundo `signUp` no mesmo e-mail antes da confirmação mantém a senha do
    primeiro, então quem soubesse o e-mail convidado poderia se cadastrar antes e entrar depois da confirmação.
-   Senha mínima: 15 caracteres. **Sem MFA** (decisão do usuário em 2026-12-04; ver Riscos em `docs/plano.md`).
+   Senha mínima: 8 caracteres. **Sem MFA** (decisão do usuário em 2026-12-04; ver Riscos em `docs/plano.md`).
 
 ### paciente  *(escopo)*
 ```sql
