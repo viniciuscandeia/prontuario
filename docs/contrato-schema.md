@@ -23,15 +23,24 @@ Claims no JWT (Custom Access Token hook `private.custom_access_token_hook`, lê 
 | `papel` | `'admin' \| 'terapeuta'` | `membro.papel` |
 
 Sem membro ativo → claims ausentes → toda política falha fechada.
+Hooks rodam como `supabase_auth_admin` (security invoker, como a doc recomenda): ele tem `usage` em `private`,
+`select` em `membro`/`convite` e política `using (true)` só para esse papel.
 
 Colunas de escopo em **toda tabela clínica**:
 ```sql
-clinica_id   uuid not null default ((select auth.jwt()) ->> 'clinica_id')::uuid
-terapeuta_id uuid not null default (select auth.uid()) references auth.users(id) on delete restrict
+clinica_id   uuid not null default (auth.jwt() ->> 'clinica_id')::uuid   -- DEFAULT não aceita subconsulta
+terapeuta_id uuid not null default auth.uid()
 ```
-O cliente **não envia** essas colunas; os defaults preenchem. Filhas de `paciente` têm FK composta
-`(clinica_id, terapeuta_id, paciente_id) → paciente(clinica_id, terapeuta_id, id)`
-(exige `uq_paciente_escopo unique (clinica_id, terapeuta_id, id)`), impedindo misturar escopos.
+O cliente **não envia** essas colunas; os defaults preenchem. `paciente` tem
+`fk_paciente_membro (clinica_id, terapeuta_id) → membro(clinica_id, usuario_id) on delete restrict`
+(terapeuta precisa ser membro da clínica; apagar o usuário fica bloqueado enquanto houver pacientes).
+Filhas de `paciente` têm FK composta `(clinica_id, terapeuta_id, paciente_id) → paciente(clinica_id, terapeuta_id, id)`
+(exige `uq_paciente_escopo unique (clinica_id, terapeuta_id, id)`), impedindo misturar escopos; elas não têm FK
+própria para `auth.users` (o escopo vem transitivamente do paciente). Toda referência entre tabelas clínicas
+também é composta pelo escopo (FK ignora RLS; sem isso dava para apontar para linha alheia pelo uuid), e todo
+índice único começa por `clinica_id, terapeuta_id` (a violação não revela linha de outra terapeuta).
+
+RLS é `enable`, não `force`: o dono das tabelas (`postgres`) tem `BYPASSRLS` no Supabase, então `force` seria inócuo.
 
 Políticas (todas `to authenticated`, nada para `anon`):
 ```sql
@@ -59,6 +68,9 @@ Prontuário é registro clínico: **não se apaga e não se reescreve em silênc
 | membro | ✔ | — | ver seção | — |
 | clinica, instrumento, views | ✔ | — | — | — |
 
+Implementação: evolução tem grant de insert/update por coluna (sem `criado_em`, senão daria para renovar a janela);
+`evolucao_objetivo` delete checado por trigger (P0001), porque a política não pode ter subconsulta.
+
 Erro de evolução após 24 h ou de aplicação: **retificação** = nova linha com `retifica_id` apontando a original;
 a UI mostra a mais recente e marca "retificada em dd/mm".
 
@@ -70,7 +82,7 @@ id      uuid pk
 nome    text not null
 criado_em, atualizado_em
 ```
-Cliente: `select` da própria (`id = jwt.clinica_id`). Sem escrita (bootstrap por migration).
+Cliente: `select` da própria (`id = jwt.clinica_id`). Sem escrita (bootstrap por `supabase/bootstrap.sql`, rodado à mão).
 
 ### membro
 ```sql
@@ -83,8 +95,10 @@ ativo          boolean not null default true
 criado_em, atualizado_em
 pk (clinica_id, usuario_id); uq (usuario_id)  -- v1: um usuário, uma clínica
 ```
-Cliente: `select` dos membros da própria clínica (para nome na UI); `update` de `ativo`/`papel` só se `jwt.papel = 'admin'`;
-`update` de `nome_exibicao`/`registro_crp` só da própria linha. Criação só pelo trigger de cadastro.
+Cliente: `select` dos membros da própria clínica (para nome na UI); `update` de `ativo`/`papel` só se `jwt.papel = 'admin'`
+e nunca na própria linha (evita a clínica ficar sem admin); `update` de `nome_exibicao`/`registro_crp` só da própria linha.
+Grant de update só nessas 4 colunas; regras de coluna no trigger `private.validar_update_membro` (P0001).
+Criação só pelo trigger de cadastro.
 
 ### convite
 ```sql
@@ -94,19 +108,25 @@ email        citext not null
 papel        text not null ck in ('admin','terapeuta') default 'terapeuta'
 expira_em    timestamptz not null default now() + interval '7 days'
 usado_em     timestamptz null
-criado_por   uuid not null default auth.uid() fk auth.users
+criado_por   uuid null default auth.uid() fk auth.users on delete set null   -- null = bootstrap
 criado_em
 uq parcial (clinica_id, email) where usado_em is null
 ```
-Cliente: `select/insert/delete` só `jwt.papel = 'admin'` da própria clínica. Sem `update` (uso é marcado pelo trigger).
+Cliente: `select/insert/delete` só `jwt.papel = 'admin'` da própria clínica. Insert só das colunas `email`, `papel`,
+`expira_em` (o resto vem de default). Sem `update` (uso é marcado pelo trigger). Comparação de e-mail sem diferenciar maiúsculas.
+Reconvidar e-mail com convite pendente (mesmo expirado) dá 23505: apague o antigo antes.
 
 Fluxo de cadastro:
 1. `private.before_user_created_hook` (Before User Created): rejeita se não houver convite com `email` igual, `usado_em is null`, `expira_em > now()`.
-   Mensagem genérica (não revela se o e-mail existe).
-2. Trigger `after insert on auth.users` (`private.ao_criar_usuario`): cria `membro` com `papel` do convite,
-   `nome_exibicao = raw_user_meta_data->>'nome'` (só exibição; nunca usado em autorização) e marca `usado_em`.
+   Resposta ao cliente: HTTP 400, `msg: "Não foi possível concluir o cadastro."` (genérica; não revela se o e-mail existe).
+2. Trigger `tg_ao_criar_usuario` (`after insert on auth.users`, função `private.ao_criar_usuario`, security definer): cria `membro`
+   com `papel` do convite, `nome_exibicao = raw_user_meta_data->>'nome'` (só exibição; nunca usado em autorização; se vazio,
+   parte local do e-mail) e marca `usado_em`. Sem convite válido, aborta (42501): continua fechado mesmo com o hook desligado.
 3. Front: `signUp({ email, password, options: { data: { nome } } })` → e-mail com código de 6 dígitos →
-   `verifyOtp({ email, token, type: 'signup' })` → sessão ativa. **Sem MFA** (decisão do usuário em 2026-12-04; ver Riscos em `docs/plano.md`).
+   `verifyOtp({ email, token, type: 'signup' })` → `updateUser({ password })` → sessão ativa.
+   O `updateUser` é obrigatório: um segundo `signUp` no mesmo e-mail antes da confirmação mantém a senha do
+   primeiro, então quem soubesse o e-mail convidado poderia se cadastrar antes e entrar depois da confirmação.
+   Senha mínima: 8 caracteres. **Sem MFA** (decisão do usuário em 2026-12-04; ver Riscos em `docs/plano.md`).
 
 ### paciente  *(escopo)*
 ```sql
@@ -116,7 +136,7 @@ nome          text not null
 nascimento    date null
 escola        text null
 queixa        text not null
-inicio        date not null default current_date
+inicio        date not null default hoje_sp       -- hoje_sp = (now() at time zone 'America/Sao_Paulo')::date
 situacao      text not null default 'ativo' ck in ('ativo','pausa','alta')
 situacao_nota text null              -- ex.: "Em pausa até 15/12 (viagem da família)"
 pausa_ate     date null
@@ -132,7 +152,8 @@ nome        text not null
 parentesco  text not null            -- "mãe", "pai", "avó"...
 telefone    text null                -- livre na UI, normalizado E.164 pelo front quando possível
 principal   boolean not null default false
-uq parcial (paciente_id) where principal
+uq parcial (clinica_id, terapeuta_id, paciente_id) where principal
+uq_responsavel_escopo (clinica_id, terapeuta_id, paciente_id, id)
 criado_em, atualizado_em
 ```
 Regra de UI: paciente nasce com 1 responsável principal (mesma transação via RPC abaixo).
@@ -140,21 +161,21 @@ Regra de UI: paciente nasce com 1 responsável principal (mesma transação via 
 ### consentimento  *(escopo, filha de paciente)*
 ```sql
 id, clinica_id, terapeuta_id, paciente_id
-responsavel_id uuid not null fk responsavel
+responsavel_id uuid not null    -- fk composta: responsável do MESMO paciente, on delete restrict
 finalidade     text not null ck in ('tratamento','registro_foto')
 versao_texto   text not null           -- ex.: 'termo-v1-2026-12'
 canal          text not null ck in ('presencial_assinado','digital')
 concedido_em   timestamptz not null default now()
 revogado_em    timestamptz null
 ```
-Sem `delete`; revogação = `update revogado_em`.
+Sem `delete`; revogação = `update revogado_em`. Sem `criado_em`/`atualizado_em` (`concedido_em` faz o papel).
 
 ### objetivo  *(escopo, filha de paciente)*
 ```sql
 id, clinica_id, terapeuta_id, paciente_id
 texto         text not null
 status        text not null default 'nao_iniciado' ck in ('nao_iniciado','em_andamento','alcancado')
-desde         date not null default current_date
+desde         date not null default hoje_sp
 alcancado_em  timestamptz null       -- preenchido/limpo por trigger ao mudar status
 criado_em, atualizado_em
 ```
@@ -170,7 +191,9 @@ tipo          text not null default 'crianca' ck in ('crianca','resp','familia',
 nota          text null              -- "Sessão lúdica", objetivo do encontro
 status        text not null default 'agendada'
               ck in ('agendada','realizada','cancelada','falta','falta_sem_aviso')
-periodo       tstzrange not null     -- trigger: [data+inicio em fuso, +duracao)
+periodo       tstzrange not null default 'empty'  -- trigger sobrescreve: [data+inicio em fuso, +duracao).
+                                     -- O default só existe para o cliente não precisar enviar.
+                                     -- (coluna gerada não dá: AT TIME ZONE não é imutável)
 criado_em, atualizado_em
 ck extract(isodow from data) <> 7                       -- sem domingo
 ck inicio >= '08:00' and inicio + duracao_min * interval '1 minute' <= '20:00'
@@ -183,8 +206,10 @@ Recorrência v1: front cria N linhas ("repetir semanalmente por N semanas") via 
 ### evolucao  *(escopo, filha de paciente)*
 ```sql
 id, clinica_id, terapeuta_id, paciente_id
-sessao_id     uuid null fk sessao on delete set null; uq parcial (sessao_id) where sessao_id is not null
-data          date not null default current_date
+sessao_id     uuid null; fk composta (clinica_id, terapeuta_id, paciente_id, sessao_id) → sessao
+              on delete set null (sessao_id)   -- sessão do MESMO paciente (23503)
+              uq parcial (clinica_id, terapeuta_id, sessao_id) where sessao_id is not null
+data          date not null default hoje_sp
 duracao_min   smallint not null default 50 ck in (30,45,50,60)
 tipo          text not null default 'crianca' ck in ('crianca','resp','familia','escola')
 temas         text not null          -- "Temas da sessão" (obrigatório)
@@ -192,7 +217,7 @@ intervencoes  text null              -- "Intervenções e observações clínica
 humor         smallint null ck between 1 and 5
 risco         smallint not null ck between 0 and 2   -- 0 nenhum, 1 atenção, 2 ação necessária
 combinados    text null
-retifica_id   uuid null fk evolucao on delete restrict   -- esta linha corrige outra
+retifica_id   uuid null fk composta de escopo → evolucao on delete restrict   -- esta linha corrige outra
 ck_evolucao_risco_combinados check (risco <> 2 or btrim(coalesce(combinados,'')) <> '')
 criado_em, atualizado_em
 ix (paciente_id, data desc)
@@ -203,15 +228,16 @@ Ao inserir com `sessao_id`, trigger muda `sessao.status` de `agendada` → `real
 ### evolucao_objetivo  *(escopo)*
 ```sql
 clinica_id, terapeuta_id
-evolucao_id  uuid not null fk evolucao on delete cascade
-objetivo_id  uuid not null fk objetivo on delete restrict
-pk (evolucao_id, objetivo_id); ix (objetivo_id)
+evolucao_id  uuid not null fk composta de escopo → evolucao on delete cascade
+objetivo_id  uuid not null fk composta de escopo → objetivo on delete restrict
+pk (clinica_id, terapeuta_id, evolucao_id, objetivo_id); ix (clinica_id, terapeuta_id, objetivo_id)
 ```
 
 ### rascunho_evolucao
 ```sql
 usuario_id   uuid not null default auth.uid() fk auth.users on delete cascade
-paciente_id  uuid not null fk paciente on delete cascade
+paciente_id  uuid not null
+-- fk (clinica_id, usuario_id, paciente_id) → paciente(clinica_id, terapeuta_id, id) on delete cascade: só paciente próprio
 clinica_id   uuid not null default jwt.clinica_id
 conteudo     jsonb not null          -- forma do formulário de evolução (livre p/ o front)
 atualizado_em timestamptz not null default now()
@@ -242,23 +268,25 @@ Seed (migration):
 ```sql
 id, clinica_id, terapeuta_id, paciente_id
 instrumento_codigo text not null fk instrumento
-data         date not null default current_date
+data         date not null default hoje_sp
 pontuacao    smallint not null ck >= 0          -- trigger valida <= instrumento.maximo
-item9        smallint null ck between 0 and 3   -- trigger: obrigatório se PHQ-A, nulo caso contrário
-foto_path    text null                          -- chave no bucket aplicacao-foto
-retifica_id  uuid null fk aplicacao on delete restrict
+item9        smallint null ck between 0 and 3   -- ck: obrigatório se PHQ-A, nulo caso contrário (23514)
+foto_path    text null                          -- chave no bucket; ck: começa com '{clinica_id}/{terapeuta_id}/' (23514)
+retifica_id  uuid null fk composta de escopo → aplicacao on delete restrict
 criado_em
 ix (paciente_id, instrumento_codigo, data)
 ```
+Insert só pela RPC: a política de insert exige `current_setting('app.rpc', true) = 'registrar_aplicacao'`,
+que só a RPC define (pela Data API não há como definir GUC). Vale também para `aplicacao_dominio`.
 Front: PHQ-A com `item9 > 0` abre "Registrar evolução" com aviso de risco (regra de UI, não de banco).
 
 ### aplicacao_dominio  *(escopo)*
 ```sql
 clinica_id, terapeuta_id
-aplicacao_id uuid not null fk aplicacao on delete cascade
+aplicacao_id uuid not null fk composta de escopo → aplicacao on delete cascade
 dominio      smallint not null            -- índice em instrumento.dominios
 contagem     smallint not null ck >= 0    -- trigger valida <= dominios[dominio].maximo
-pk (aplicacao_id, dominio)
+pk (clinica_id, terapeuta_id, aplicacao_id, dominio)
 ```
 Socially Savvy: `aplicacao.pontuacao` = soma dos domínios (RPC `registrar_aplicacao` grava ambos atomicamente).
 
@@ -274,20 +302,24 @@ criado_em, atualizado_em
 ix (terapeuta_id, previsto_para) where concluido_em is null
 ```
 
-### auditoria  *(append-only, sem grant ao cliente)*
+### private.auditoria  *(append-only, schema não exposto, sem grant ao cliente)*
 ```sql
 id           bigint generated always as identity pk
 clinica_id   uuid not null
 tabela       text not null
 registro_id  text not null
 operacao     text not null ck in ('INSERT','UPDATE','DELETE')
-usuario_id   uuid null
+usuario_id   uuid null                 -- null quando não vem de usuário (Auth, painel, service_role)
+papel_bd     text not null             -- authenticated, supabase_auth_admin, postgres...
 em           timestamptz not null default now()
 campos       text[] not null default '{}'   -- nomes das colunas alteradas; NUNCA valores
 ```
 Trigger `private.auditar()` (security definer, `search_path = ''`) em todas as tabelas com escopo,
 **exceto `rascunho_evolucao`** (rascunho é efêmero; auditar cada autosave seria ruído).
 Leitura não é auditada (limitação aceita: PostgREST não dá gancho barato de select).
+Também em `membro` e `convite`. `registro_id` = id, ou chave composta unida por `:`. INSERT lista colunas não nulas;
+UPDATE lista colunas alteradas; DELETE lista vazia. Triggers bloqueiam update/delete/truncate na própria auditoria.
+Sem prazo de retenção definido ainda (depende do prazo de guarda do prontuário; ver `docs/plano.md`).
 
 ## Views (`with (security_invoker = true)`, select para authenticated)
 
@@ -363,4 +395,13 @@ registrar_aplicacao(
 | `23P01` | sobreposição de sessão | "Já existe sessão nesse horário. Escolha outro horário." |
 | `23514` | check (ex.: risco 2 sem combinados, domingo) | mensagem do campo correspondente |
 | `42501` | sem permissão | "Você não tem acesso a este registro." (e volta ao Painel) |
-| `P0001` | triggers de validação | texto da exceção (pt-BR, escrito pela sessão de banco) |
+| `P0001` | triggers de validação e RPCs | texto da exceção (pt-BR, escrito pela sessão de banco) |
+| `23503` | FK de escopo (ex.: evolução com sessão de outro paciente) | erro genérico |
+| `23505` | convite pendente para o mesmo e-mail | "Já existe convite pendente para este e-mail." |
+
+## Bootstrap e dados locais
+- Remoto: `supabase/bootstrap.sql`, rodado à mão uma vez (primeira clínica + convite da admin). Não é migration
+  (o e-mail da admin não fica versionado).
+- Local: `supabase/seed.sql` (dados fictícios do protótipo, datas deslocadas para a semana atual).
+  Logins `ana@exemplo.test` (admin + 5 pacientes) e `bruno@exemplo.test` (terapeuta sem pacientes), senha de teste no topo do seed.
+  E-mails locais em http://127.0.0.1:54324 (templates com `{{ .Token }}` em `supabase/templates/`).
