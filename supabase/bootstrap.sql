@@ -4,7 +4,7 @@
 --
 -- 1. Troque os dois valores abaixo.
 -- 2. Rode. O convite vale 7 dias.
--- 3. A admin se cadastra pelo app com esse e-mail (código de 6 dígitos + MFA TOTP).
+-- 3. A admin se cadastra pelo app com esse e-mail (código de 6 dígitos).
 
 begin;
 
