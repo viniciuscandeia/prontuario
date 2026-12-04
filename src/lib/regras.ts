@@ -213,6 +213,12 @@ export const semEvolucaoRecente = (dias: number) => dias >= LIMITE_SEM_EVOLUCAO
 
 // ---------- Prontuário imutável ----------
 
+/** Contrato: evolução só aceita update nas 24 h após `criado_em`; depois, retificação. */
+export const PRAZO_EDICAO_MS = 24 * 3600 * 1000
+export const editavel = (criadoEm: string, agora = Date.now()) => agora - Date.parse(criadoEm) < PRAZO_EDICAO_MS
+/** Código próprio do front: o update fora do prazo não dá erro no banco (a RLS só não acha a linha). */
+export const ERRO_PRAZO = 'prazo_24h'
+
 /** Some com as linhas que outra retificou (retifica_id aponta a original); fica a versão vigente. */
 export function vigentes<T extends { id: string; retifica_id?: string | null }>(l: T[]): T[] {
   const corrigidas = new Set(l.map((x) => x.retifica_id).filter(Boolean))
@@ -257,6 +263,8 @@ export function traduzirErro(e: unknown): ErroTraduzido {
       return { mensagem: msg || 'Não foi possível salvar. Revise os dados.' }
     case '23505':
       return { mensagem: 'Já existe um registro igual. Confira a lista antes de repetir.' }
+    case ERRO_PRAZO:
+      return { mensagem: 'Passaram 24 h desde o registro e a evolução não pode mais ser editada. Volte à ficha e use “Retificar”.' }
   }
   if (msg.includes('Failed to fetch') || msg.includes('NetworkError'))
     return { mensagem: 'Sem conexão com o servidor. Verifique a internet e tente de novo.' }

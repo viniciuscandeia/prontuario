@@ -28,6 +28,7 @@ import type {
   Uuid,
 } from './contrato'
 import { BUCKET_FOTO } from './contrato'
+import { ERRO_PRAZO } from './regras'
 import { STORAGE_KEY, supabase } from './supabase'
 
 export interface Conta {
@@ -38,6 +39,7 @@ export interface Conta {
   clinicaId: Uuid | null
 }
 
+export type CamposEvolucao = Pick<Evolucao, 'data' | 'duracao_min' | 'tipo' | 'temas' | 'intervencoes' | 'humor' | 'risco' | 'combinados'>
 export type NovaEvolucao = Omit<Evolucao, 'id' | 'clinica_id' | 'terapeuta_id' | 'criado_em' | 'atualizado_em'>
 export type EdicaoPaciente = Partial<Pick<Paciente, 'nome' | 'nascimento' | 'escola' | 'queixa' | 'situacao' | 'situacao_nota' | 'pausa_ate'>>
 export type EdicaoResponsavel = Partial<Pick<Responsavel, 'nome' | 'parentesco' | 'telefone'>>
@@ -86,6 +88,8 @@ export interface Api {
   criarObjetivo(pacienteId: Uuid, texto: string): Promise<void>
   atualizarObjetivo(id: Uuid, status: StatusObjetivo): Promise<void>
   criarEvolucao(e: NovaEvolucao, objetivos: Uuid[]): Promise<Uuid>
+  /** Só nas 24 h após o registro; fora do prazo lança `{ code: ERRO_PRAZO }`. */
+  atualizarEvolucao(id: Uuid, e: CamposEvolucao, objetivos: { incluir: Uuid[]; tirar: Uuid[] }): Promise<void>
   salvarRascunho(pacienteId: Uuid, conteudo: FormEvolucao): Promise<void>
   apagarRascunho(pacienteId: Uuid): Promise<void>
   agendarSessoes(e: AgendarSessaoEntrada, semanas: number): Promise<Uuid[]>
@@ -213,6 +217,13 @@ const apiReal: Api = {
     if (objetivos.length)
       ok(await db.from('evolucao_objetivo').insert(objetivos.map((objetivo_id) => ({ evolucao_id: id, objetivo_id }))))
     return id
+  },
+  async atualizarEvolucao(id, e, { incluir, tirar }) {
+    // Fora das 24 h a RLS não acha a linha: o update volta vazio, sem erro. Por isso o select.
+    const l = ok<{ id: Uuid }[]>(await db.from('evolucao').update(e).eq('id', id).select('id'))
+    if (!l.length) throw { code: ERRO_PRAZO, message: 'evolucao fora do prazo de edicao' }
+    if (tirar.length) ok(await db.from('evolucao_objetivo').delete().eq('evolucao_id', id).in('objetivo_id', tirar))
+    if (incluir.length) ok(await db.from('evolucao_objetivo').insert(incluir.map((objetivo_id) => ({ evolucao_id: id, objetivo_id }))))
   },
   salvarRascunho: async (paciente_id, conteudo) =>
     void ok(

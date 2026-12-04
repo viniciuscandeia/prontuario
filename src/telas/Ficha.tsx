@@ -8,7 +8,7 @@ import { Icone } from '../componentes/Icone'
 import { useAviso } from '../componentes/Toast'
 import { api } from '../lib/api'
 import { VERSAO_TERMO, type Aplicacao, type CanalConsentimento, type CodigoInstrumento, type Evolucao, type Objetivo, type Paciente, type Situacao, type TipoAcompanhamento } from '../lib/contrato'
-import { ddmm, ddmmaaaa, hoje, idadeTexto, mesAno } from '../lib/datas'
+import { dataDeInstante, ddmm, ddmmaaaa, hoje, idadeTexto, mesAno } from '../lib/datas'
 import {
   idadeDe,
   primeiroNome,
@@ -21,12 +21,13 @@ import {
   useConsentimentos,
   useEvolucaoObjetivos,
   useEvolucoes,
+  useEvolucoesTodas,
   useObjetivos,
   usePacientes,
   useResponsaveis,
 } from '../lib/dados'
 import { CODIGOS, INSTRUMENTOS, rotuloOpcao } from '../lib/instrumentos'
-import { telefoneExibicao, traduzirErro } from '../lib/regras'
+import { editavel, telefoneExibicao, traduzirErro } from '../lib/regras'
 import { ChipRisco, estadoEvolucao, HUMOR, Retificada, textoAcompanhamento, TIPO } from './comum'
 import { BlocoObjetivos } from './Plano'
 
@@ -194,13 +195,46 @@ function Conteudo({ p, resp, respErro, nova }: { p: Paciente; resp: ReturnType<t
 }
 
 function CartaoEvolucao({ e, titulo, nova, painel }: { e: Evolucao; titulo: string; nova?: boolean; painel?: boolean }) {
+  const navigate = useNavigate()
+  // Prontuário não se apaga: nas 24 h edita; depois, retifica (linha nova, a anterior fica acessível).
+  const modo = editavel(e.criado_em) ? 'editar' : 'retificar'
+  const corrigir = () =>
+    navigate('/evolucoes/nova', { state: { pacienteId: e.paciente_id, voltar: `/pacientes/${e.paciente_id}`, corrigir: { id: e.id, modo } } })
   return (
     <article className={`evo ${painel ? 'panel' : ''} ${nova ? 'is-new' : ''}`}>
       <div className="evo-top">
         <span className="row-title">{titulo}</span>
-        {!painel && <span className="meta num">{ddmm(e.data)}</span>}
+        <span className="evo-acoes">
+          {!painel && <span className="meta num">{ddmm(e.data)}</span>}
+          <button type="button" className="btn btn-text" onClick={corrigir}>
+            {modo === 'editar' ? 'Editar' : 'Retificar'}
+            <span className="sr-only"> evolução de {ddmm(e.data)}</span>
+          </button>
+        </span>
       </div>
       <Retificada e={e} />
+      <CorpoEvolucao e={e} painel={painel} />
+      {e.retifica_id && <VersaoAnterior id={e.retifica_id} />}
+    </article>
+  )
+}
+
+/** Versão que esta retificou, recolhida; em cadeia, cada uma abre a anterior. */
+function VersaoAnterior({ id }: { id: string }) {
+  const a = useEvolucoesTodas().data?.find((x) => x.id === id)
+  if (!a) return null
+  return (
+    <details className="evo-anterior">
+      <summary>Ver versão anterior (registrada em {ddmm(dataDeInstante(a.criado_em))})</summary>
+      <CorpoEvolucao e={a} />
+      {a.retifica_id && <VersaoAnterior id={a.retifica_id} />}
+    </details>
+  )
+}
+
+function CorpoEvolucao({ e, painel }: { e: Evolucao; painel?: boolean }) {
+  return (
+    <>
       <ChipRisco risco={e.risco} />
       <p className="evo-text">{e.temas}</p>
       {e.intervencoes && (
@@ -218,7 +252,7 @@ function CartaoEvolucao({ e, titulo, nova, painel }: { e: Evolucao; titulo: stri
           Humor relatado: {e.humor} · {HUMOR[e.humor - 1]}
         </p>
       )}
-    </article>
+    </>
   )
 }
 

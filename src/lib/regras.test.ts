@@ -3,6 +3,8 @@ import type { FormEvolucao } from './contrato'
 import { somarDias } from './datas'
 import {
   diasSemEvolucao,
+  editavel,
+  ERRO_PRAZO,
   frequenciaEmQueda,
   MSG_SOBREPOSICAO,
   primeiroErro,
@@ -185,5 +187,11 @@ describe('prontuário imutável', () => {
       { id: 'c' },
     ]
     expect(vigentes(l).map((x) => x.id)).toEqual(['b', 'c'])
+  })
+  it('evolução editável só nas 24 h após o registro', () => {
+    const agora = Date.parse('2026-12-04T15:00:00-03:00')
+    expect(editavel('2026-12-03T15:01:00-03:00', agora)).toBe(true)
+    expect(editavel('2026-12-03T15:00:00-03:00', agora)).toBe(false)
+    expect(traduzirErro({ code: ERRO_PRAZO }).mensagem).toContain('Retificar')
   })
 })

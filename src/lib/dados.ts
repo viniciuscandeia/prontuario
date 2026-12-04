@@ -9,6 +9,8 @@ export const usePacientes = () => useQuery({ queryKey: ['paciente'], queryFn: ap
 export const useResponsaveis = () => useQuery({ queryKey: ['responsavel'], queryFn: api.responsaveis })
 export const useObjetivos = () => useQuery({ queryKey: ['objetivo'], queryFn: api.objetivos })
 export const useEvolucoes = () => useQuery({ queryKey: ['evolucao'], queryFn: api.evolucoes, select: vigentes })
+/** Inclui as versões retificadas (para "ver versão anterior"). */
+export const useEvolucoesTodas = () => useQuery({ queryKey: ['evolucao'], queryFn: api.evolucoes })
 export const useEvolucaoObjetivos = () => useQuery({ queryKey: ['evolucao_objetivo'], queryFn: api.evolucaoObjetivos })
 export const useSessoes = (de: string, ate: string) => useQuery({ queryKey: ['sessao', de, ate], queryFn: () => api.sessoes(de, ate) })
 export const useSessoesPendentes = () => useQuery({ queryKey: ['sessao', 'pendente'], queryFn: api.sessoesPendentes })

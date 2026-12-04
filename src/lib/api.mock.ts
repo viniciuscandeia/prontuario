@@ -21,6 +21,7 @@ import type {
 } from './contrato'
 import { agoraHHMM, diaDaSemana, diasEntre, hhmm, hoje, minutos, segundaDe, somarDias } from './datas'
 import { INSTRUMENTOS } from './instrumentos'
+import { editavel, ERRO_PRAZO } from './regras'
 
 const CLINICA = '00000000-0000-4000-8000-000000000001'
 const EU = '00000000-0000-4000-8000-0000000000aa'
@@ -132,7 +133,9 @@ function sessao(pid: string, data: string, inicio: string, tipo: TipoAtendimento
     const t = TEXTOS[pid]?.[k] ?? { temas: 'Sessão de acompanhamento. Retomamos os combinados da semana anterior.' }
     evolucoes.push({
       id: uuid(), paciente_id: pid, sessao_id: s.id, data, duracao_min: 50, tipo, temas: t.temas, intervencoes: null,
-      humor: t.humor ?? null, risco: t.risco ?? 0, combinados: t.combinados ?? null, ...esc, ...carimbo(),
+      humor: t.humor ?? null, risco: t.risco ?? 0, combinados: t.combinados ?? null, ...esc,
+      // Registrada logo depois da sessão: as de hoje ainda editáveis, as antigas só por retificação.
+      ...((c) => ({ criado_em: c, atualizado_em: c }))(new Date(Date.parse(`${data}T${inicio}:00-03:00`) + 50 * 60000).toISOString()),
     })
   }
 }
@@ -360,6 +363,16 @@ export const apiMock: Api = {
       const s = sessoes.find((x) => x.id === e.sessao_id)
       if (s?.status === 'agendada') s.status = 'realizada'
       return id
+    }),
+  atualizarEvolucao: (id, e, { incluir, tirar }) =>
+    q('atualizarEvolucao', () => {
+      const ev = evolucoes.find((x) => x.id === id)
+      if (!ev || !editavel(ev.criado_em)) erro(ERRO_PRAZO, 'evolucao fora do prazo de edicao')
+      if (e.risco === 2 && !e.combinados?.trim()) erro('23514', 'violates check constraint "ck_evolucao_risco_combinados"')
+      Object.assign(ev, e, { atualizado_em: agoraISO() })
+      const fica = evoObj.filter((x) => !(x.evolucao_id === id && tirar.includes(x.objetivo_id)))
+      evoObj.splice(0, evoObj.length, ...fica)
+      incluir.forEach((objetivo_id) => evoObj.push({ evolucao_id: id, objetivo_id, ...esc }))
     }),
   salvarRascunho: (pid, conteudo) =>
     q('salvarRascunho', () => void rascunhos.set(pid, { usuario_id: EU, paciente_id: pid, conteudo, atualizado_em: agoraISO() })),

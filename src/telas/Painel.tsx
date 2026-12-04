@@ -11,6 +11,7 @@ import {
   primeiroNome,
   useAcompanhamentos,
   useEvolucoes,
+  useEvolucoesTodas,
   useFrequencia,
   usePacientes,
   useSessoes,
@@ -36,6 +37,8 @@ export default function Painel() {
   const agora = agoraHHMM()
   const pac = usePacientes()
   const evs = useEvolucoes()
+  // Sessão com evolução: conta a original mesmo retificada (a retificação não leva sessao_id).
+  const todasEvs = useEvolucoesTodas()
   const sessHoje = useSessoes(h, h)
   const sessSemana = useSessoes(seg, somarDias(seg, 5))
   const pend = useSessoesPendentes()
@@ -163,7 +166,7 @@ export default function Painel() {
               <Estado q={[sessHoje, evs]} oque="as sessões de hoje" linhas={4}>
                 {() => {
                   const lista = (sessHoje.data ?? []).filter((s) => s.status !== 'cancelada')
-                  const comEvo = new Set((evs.data ?? []).map((e) => e.sessao_id))
+                  const comEvo = new Set((todasEvs.data ?? []).map((e) => e.sessao_id))
                   const itens = lista.map((s) => {
                     const fim = fimDe(s)
                     const estado =

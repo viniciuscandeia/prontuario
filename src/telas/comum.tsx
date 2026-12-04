@@ -24,6 +24,8 @@ export interface EstadoEvolucao {
   sessao?: Pick<Sessao, 'id' | 'data' | 'tipo' | 'duracao_min'>
   /** Flag, não texto: history.state vai para o disco do navegador e não leva dado clínico em claro. */
   aviso?: 'item9'
+  /** Editar (nas 24 h) ou retificar (depois) uma evolução existente. */
+  corrigir?: { id: Uuid; modo: 'editar' | 'retificar' }
 }
 export const estadoEvolucao = (pacienteId: Uuid, voltar: string, sessao?: EstadoEvolucao['sessao'], aviso?: EstadoEvolucao['aviso']): EstadoEvolucao => ({
   pacienteId,

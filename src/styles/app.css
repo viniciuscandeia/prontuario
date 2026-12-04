@@ -185,6 +185,11 @@ button,input,select,textarea{font:inherit}
 .evo:first-child{border-top:0}
 .evo-top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .evo-text{margin:0;font-size:1.0625rem}
+.evo-acoes{display:flex;align-items:center;gap:8px}
+.evo-anterior{margin-top:8px;padding:0 12px;border-left:3px solid var(--line)}
+.evo-anterior>*+*{margin-top:4px}
+.evo-anterior summary{cursor:pointer;color:var(--muted);font-size:0.9375rem;min-height:44px;display:flex;align-items:center}
+.evo-anterior[open]>summary{margin-bottom:4px}
 .evo-clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .chart{padding:20px;display:flex;flex-direction:column;gap:12px}
 .chart svg{width:100%;height:auto;display:block}

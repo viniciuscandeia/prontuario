@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { Campo, DURACOES, ErroCampo, focar, OPCOES_TIPO } from '../componentes/Campo'
@@ -7,9 +7,9 @@ import { Icone } from '../componentes/Icone'
 import { useAviso } from '../componentes/Toast'
 import { api } from '../lib/api'
 import type { Duracao, FormEvolucao, Risco, TipoAtendimento } from '../lib/contrato'
-import { agoraHHMM, hoje } from '../lib/datas'
+import { agoraHHMM, dataDeInstante, ddmm, hoje } from '../lib/datas'
 import { nomeIdade, primeiroNome, porId, useObjetivos, usePacientes } from '../lib/dados'
-import { ORDEM_EVOLUCAO, primeiroErro, traduzirErro, validarEvolucao, type CampoEvolucao, type Erros } from '../lib/regras'
+import { ORDEM_EVOLUCAO, PRAZO_EDICAO_MS, primeiroErro, traduzirErro, validarEvolucao, type CampoEvolucao, type Erros } from '../lib/regras'
 import { HUMOR, rotuloVoltar, Voltar, type EstadoEvolucao } from './comum'
 
 const RISCO = [
@@ -32,17 +32,65 @@ const vazio = (pid: string, st: EstadoEvolucao): FormEvolucao => ({
   combinados: '',
 })
 
+/** "05/12 às 14:50": fim do prazo de edição, no fuso do consultório. */
+function limite(criadoEm: string) {
+  const fim = new Date(Date.parse(criadoEm) + PRAZO_EDICAO_MS)
+  return `${ddmm(dataDeInstante(fim.toISOString()))} às ${fim.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })}`
+}
+
 type Rascunho = { estado: 'nenhum' | 'guardando' | 'guardado' | 'falhou'; em?: string }
 
 export default function RegistrarEvolucao() {
+  const estado = useLocation().state as EstadoEvolucao | null
+  const st = useMemo(() => estado ?? {}, [estado])
+  return st.corrigir ? <Corrigir st={st} corrigir={st.corrigir} /> : <Tela st={st} />
+}
+
+/** Carrega a evolução a editar ou retificar e abre o formulário já preenchido. */
+function Corrigir({ st, corrigir }: { st: EstadoEvolucao; corrigir: NonNullable<EstadoEvolucao['corrigir']> }) {
+  const ev = useQuery({ queryKey: ['evolucao'], queryFn: api.evolucoes })
+  const eo = useQuery({ queryKey: ['evolucao_objetivo'], queryFn: api.evolucaoObjetivos })
+  const titulo = corrigir.modo === 'editar' ? 'Editar evolução' : 'Retificar evolução'
+  const falha = ev.error ?? eo.error
+  if (falha || ev.isPending || eo.isPending)
+    return (
+      <div className="screen">
+        <Titulo>{titulo}</Titulo>
+        {falha ? <Erro erro={falha} oque="a evolução" tentar={() => void Promise.all([ev.refetch(), eo.refetch()])} /> : <Carregando linhas={6} />}
+      </div>
+    )
+  const e = ev.data?.find((x) => x.id === corrigir.id)
+  if (!e)
+    return (
+      <div className="screen">
+        <Titulo>{titulo}</Titulo>
+        <p className="lead">Essa evolução não foi encontrada.</p>
+      </div>
+    )
+  const base: FormEvolucao = {
+    paciente_id: e.paciente_id,
+    sessao_id: e.sessao_id,
+    tipo: e.tipo,
+    data: e.data,
+    duracao_min: e.duracao_min,
+    objetivos: (eo.data ?? []).filter((x) => x.evolucao_id === e.id).map((x) => x.objetivo_id),
+    temas: e.temas,
+    intervencoes: e.intervencoes ?? '',
+    humor: e.humor,
+    risco: e.risco,
+    combinados: e.combinados ?? '',
+  }
+  return <Tela st={st} base={base} criadoEm={e.criado_em} />
+}
+
+function Tela({ st, base, criadoEm }: { st: EstadoEvolucao; base?: FormEvolucao; criadoEm?: string }) {
   const navigate = useNavigate()
   const avisar = useAviso()
   const qc = useQueryClient()
-  const estado = useLocation().state as EstadoEvolucao | null
-  const st = useMemo(() => estado ?? {}, [estado])
+  const corrigir = st.corrigir
   const pac = usePacientes()
   const obj = useObjetivos()
-  const [f, setF] = useState<FormEvolucao>(() => vazio(st.pacienteId ?? '', st))
+  const [f, setF] = useState<FormEvolucao>(() => base ?? vazio(st.pacienteId ?? '', st))
   const [erros, setErros] = useState<Erros<CampoEvolucao | 'form'>>({})
   const [rascunho, setRascunho] = useState<Rascunho>({ estado: 'nenhum' })
   const [carregandoRascunho, setCarregandoRascunho] = useState(false)
@@ -77,7 +125,8 @@ export default function RegistrarEvolucao() {
   const editar = (patch: Partial<FormEvolucao>) => {
     setF((atual) => {
       const novo = { ...atual, ...patch }
-      if (novo.paciente_id) {
+      // Corrigir não usa rascunho: ele é por paciente e pertence à próxima evolução nova.
+      if (novo.paciente_id && !corrigir) {
         pendente.current = novo
         clearTimeout(timer.current)
         timer.current = setTimeout(() => void descarregar(), 1000)
@@ -106,10 +155,10 @@ export default function RegistrarEvolucao() {
 
   const inicial = useRef(false)
   useEffect(() => {
-    if (inicial.current || !st.pacienteId) return
+    if (inicial.current || !st.pacienteId || corrigir) return
     inicial.current = true
     void carregarRascunho(st.pacienteId, f)
-  }, [st.pacienteId, carregarRascunho, f])
+  }, [st.pacienteId, carregarRascunho, f, corrigir])
 
   async function trocarPaciente(pid: string) {
     await descarregar()
@@ -139,25 +188,35 @@ export default function RegistrarEvolucao() {
     try {
       cancelar()
       const pid = f.paciente_id as string
-      const id = await api.criarEvolucao(
-        {
-          paciente_id: pid,
-          sessao_id: f.sessao_id,
-          data: f.data,
-          duracao_min: f.duracao_min,
-          tipo: f.tipo,
-          temas: f.temas.trim(),
-          intervencoes: f.intervencoes.trim() || null,
-          humor: f.humor,
-          risco: f.risco as Risco,
-          combinados: f.combinados.trim() || null,
-        },
-        f.objetivos,
-      )
-      await api.apagarRascunho(pid).catch(() => {})
+      const campos = {
+        data: f.data,
+        duracao_min: f.duracao_min,
+        tipo: f.tipo,
+        temas: f.temas.trim(),
+        intervencoes: f.intervencoes.trim() || null,
+        humor: f.humor,
+        risco: f.risco as Risco,
+        combinados: f.combinados.trim() || null,
+      }
+      let id: string
+      if (corrigir?.modo === 'editar') {
+        const antes = base?.objetivos ?? []
+        await api.atualizarEvolucao(corrigir.id, campos, {
+          incluir: f.objetivos.filter((o) => !antes.includes(o)),
+          tirar: antes.filter((o) => !f.objetivos.includes(o)),
+        })
+        id = corrigir.id
+      } else if (corrigir) {
+        // Retificação: linha nova apontando a anterior. Sem sessao_id: a sessão já está ligada à original (único por sessão).
+        id = await api.criarEvolucao({ ...campos, paciente_id: pid, sessao_id: null, retifica_id: corrigir.id }, f.objetivos)
+      } else {
+        id = await api.criarEvolucao({ ...campos, paciente_id: pid, sessao_id: f.sessao_id }, f.objetivos)
+        await api.apagarRascunho(pid).catch(() => {})
+      }
       await Promise.all(['evolucao', 'evolucao_objetivo', 'sessao'].map((t) => qc.invalidateQueries({ queryKey: [t] })))
-      navigate(voltar.startsWith('/pacientes/') || !['/', '/agenda'].includes(voltar) ? `/pacientes/${pid}` : voltar, { state: { nova: id } })
-      avisar(`Evolução de ${primeiroNome(p?.nome ?? '')} salva.`)
+      navigate(corrigir || voltar.startsWith('/pacientes/') || !['/', '/agenda'].includes(voltar) ? `/pacientes/${pid}` : voltar, { state: { nova: id } })
+      const n = primeiroNome(p?.nome ?? '')
+      avisar(corrigir?.modo === 'editar' ? `Evolução de ${n} atualizada.` : corrigir ? `Retificação da evolução de ${n} salva.` : `Evolução de ${n} salva.`)
     } catch (err) {
       const t = traduzirErro(err)
       if (t.campo === 'combinados') {
@@ -171,6 +230,7 @@ export default function RegistrarEvolucao() {
 
   async function descartar() {
     cancelar()
+    if (corrigir) return navigate(voltar)
     const antigo = f
     if (antigo.paciente_id) await api.apagarRascunho(antigo.paciente_id).catch(() => {})
     navigate(voltar)
@@ -180,7 +240,11 @@ export default function RegistrarEvolucao() {
       })
   }
 
-  const textoRascunho = !f.paciente_id
+  const textoRascunho = corrigir
+    ? corrigir.modo === 'editar' && criadoEm
+      ? `Dá para editar até ${limite(criadoEm)} (24 h após o registro). Depois, só por retificação.`
+      : 'A versão atual continua guardada na ficha, marcada como retificada.'
+    : !f.paciente_id
     ? 'Escolha o paciente para guardar o rascunho.'
     : rascunho.estado === 'guardando'
       ? 'Guardando rascunho…'
@@ -194,8 +258,10 @@ export default function RegistrarEvolucao() {
     <div className="screen">
       <Voltar para={voltar} rotulo={rotuloVoltar(voltar, pVoltar && primeiroNome(pVoltar.nome))} />
       <header>
-        <Titulo>Registrar evolução</Titulo>
-        <p className="subtitle">{p ? `Registro da sessão de ${nomeIdade(p)}.` : 'Escolha o paciente para começar.'}</p>
+        <Titulo>{corrigir?.modo === 'editar' ? 'Editar evolução' : corrigir ? 'Retificar evolução' : 'Registrar evolução'}</Titulo>
+        <p className="subtitle">
+          {corrigir && p ? `Sessão de ${ddmm(f.data)} de ${nomeIdade(p)}.` : p ? `Registro da sessão de ${nomeIdade(p)}.` : 'Escolha o paciente para começar.'}
+        </p>
         <div role="status">
           {st.aviso === 'item9' && st.pacienteId === f.paciente_id && (
             <p className="field-error mt-12">
@@ -217,7 +283,7 @@ export default function RegistrarEvolucao() {
             </h2>
             <Campo id="f-paciente" rotulo="Paciente" erro={erros.paciente}>
               {(a) => (
-                <select {...a} aria-required="true" className="input" value={f.paciente_id} onChange={(e) => void trocarPaciente(e.target.value)}>
+                <select {...a} aria-required="true" className="input" disabled={!!corrigir} value={f.paciente_id} onChange={(e) => void trocarPaciente(e.target.value)}>
                   <option value="">Escolha o paciente</option>
                   {(pac.data ?? [])
                     .filter((x) => x.situacao !== 'alta' || x.id === f.paciente_id)
@@ -404,11 +470,11 @@ export default function RegistrarEvolucao() {
             </p>
             <div className="tl-actions">
               <button type="button" className="btn btn-ghost" onClick={() => void descartar()}>
-                Descartar rascunho
+                {corrigir ? 'Cancelar' : 'Descartar rascunho'}
               </button>
               <button type="submit" className="btn btn-primary" disabled={salvando}>
                 <Icone nome="check" />
-                {salvando ? 'Salvando…' : 'Salvar evolução'}
+                {salvando ? 'Salvando…' : corrigir?.modo === 'editar' ? 'Salvar alterações' : corrigir ? 'Salvar retificação' : 'Salvar evolução'}
               </button>
             </div>
           </div>
