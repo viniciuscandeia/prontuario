@@ -384,10 +384,10 @@ export const apiMock: Api = {
     q('registrarAplicacao', () => {
       const I = INSTRUMENTOS[e.instrumento_codigo]
       if (e.pontuacao > I.maximo) erro('P0001', `Pontuação acima do máximo do ${I.nome} (${I.maximo}).`)
-      if (e.instrumento_codigo === 'PHQ-A' && e.item9 === null) erro('P0001', 'Item 9 é obrigatório no PHQ-A.')
+      if ((e.instrumento_codigo === 'PHQ-A') !== (e.item9 !== null)) erro('23514', 'new row for relation "aplicacao" violates check constraint "ck_aplicacao_item9_phq_a"')
       const id = uuid()
-      aplicacoes.push({ id, paciente_id: e.paciente_id, instrumento_codigo: e.instrumento_codigo, data: e.data, pontuacao: e.pontuacao, item9: e.item9, foto_path: e.foto_path, criado_em: agoraISO(), ...esc })
-      e.dominios?.forEach((d) => dominios.push({ aplicacao_id: id, ...d, ...esc }))
+      aplicacoes.push({ id, paciente_id: e.paciente_id, instrumento_codigo: e.instrumento_codigo, data: e.data, pontuacao: e.dominios ? e.dominios.reduce((a, b) => a + b, 0) : e.pontuacao, item9: e.item9, foto_path: e.foto_path, criado_em: agoraISO(), ...esc })
+      e.dominios?.forEach((contagem, dominio) => dominios.push({ aplicacao_id: id, dominio, contagem, ...esc }))
       return id
     }),
   enviarFoto: async (foto, clinicaId, usuarioId) => {

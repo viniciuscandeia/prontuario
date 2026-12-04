@@ -52,7 +52,7 @@ function ConvidarAdmin() {
     } catch (err) {
       const t = traduzirErro(err)
       if ((err as { code?: string }).code === '23505') {
-        setErro({ email: 'Já existe um convite pendente para esse e-mail.' })
+        setErro({ email: 'Já existe convite para esse e-mail, pendente ou vencido. Cancele o antigo na lista abaixo e convide de novo.' })
         focar('c-email')
       } else setErro({ form: t.mensagem })
     }

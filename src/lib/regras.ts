@@ -253,6 +253,8 @@ export function traduzirErro(e: unknown): ErroTraduzido {
         return { mensagem: 'Domingo não tem atendimento. Escolha de segunda a sábado.', campo: 'data' }
       if (m.includes('horario') || m.includes('inicio'))
         return { mensagem: `Use um horário entre ${hhmm(H0 * 60)} e ${hhmm(H1 * 60)}, contando a duração.`, campo: 'inicio' }
+      if (m.includes('item9')) return { mensagem: 'Responda o item 9 (só existe no PHQ-A).', campo: 'item9' }
+      if (m.includes('foto_path')) return { mensagem: 'A foto não pôde ser ligada a esta aplicação. Envie de novo.' }
       if (m.includes('preenchido')) return { mensagem: 'Preencha os campos obrigatórios.' }
       return { mensagem: 'Algum valor está fora do permitido. Revise o formulário.' }
     }

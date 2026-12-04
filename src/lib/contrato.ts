@@ -192,7 +192,8 @@ export interface RegistrarAplicacaoEntrada {
   pontuacao: number
   item9: number | null
   foto_path: string | null
-  dominios: { dominio: number; contagem: number }[] | null
+  /** Contagens na ordem de instrumento.dominios; com domínios o banco soma e ignora `pontuacao`. */
+  dominios: number[] | null
 }
 
 /** Forma do formulário de evolução (vai inteira para rascunho_evolucao.conteudo). */

@@ -111,7 +111,7 @@ export default function Aplicar() {
         pontuacao,
         item9: codigo === 'PHQ-A' ? Number(f.item9) : null,
         foto_path: path,
-        dominios: temDominios ? I.dominios.map((_, i) => ({ dominio: i, contagem: Number(f.dominios[i]) })) : null,
+        dominios: temDominios ? I.dominios.map((_, i) => Number(f.dominios[i])) : null,
       })
       await qc.invalidateQueries({ predicate: (q) => ['aplicacao', 'aplicacao_dominio', 'acompanhamento'].includes(q.queryKey[0] as string) })
       if (codigo === 'PHQ-A' && Number(f.item9) > 0) {
@@ -126,8 +126,14 @@ export default function Aplicar() {
       // A foto subiu mas a aplicação não: apaga para não deixar arquivo solto no bucket.
       if (path) api.apagarFoto(path).catch(() => {})
       const t = traduzirErro(err)
-      setErros({ form: t.mensagem })
-      focar('a-form')
+      const campo = t.campo as CampoAplicacao | undefined
+      if (campo && ORDEM_APLICACAO.includes(campo)) {
+        setErros({ [campo]: t.mensagem })
+        focar('a-' + campo)
+      } else {
+        setErros({ form: t.mensagem })
+        focar('a-form')
+      }
     } finally {
       setSalvando(false)
     }

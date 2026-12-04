@@ -2,9 +2,13 @@ import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Campo, ErroCampo, focar } from '../componentes/Campo'
 import { api } from '../lib/api'
-import { primeiroErro, SENHA_MIN, traduzirErroAuth, validarCadastro, validarCodigo, validarEmail, type Erros } from '../lib/regras'
+import { primeiroErro, SENHA_MIN, traduzirErroAuth, validarCadastro, validarCodigo, validarEmail, validarSenha, type Erros } from '../lib/regras'
 import { useAuth } from './Auth'
 import { CampoCodigo, CampoSenha, LayoutEntrada } from './Entrar'
+
+// Senha do cadastro só em memória, para regravá-la logo após o verifyOtp (contrato: um segundo signUp no
+// mesmo e-mail antes da confirmação mantém a senha do primeiro). Nunca em storage nem no history.state.
+let senhaDoCadastro = ''
 
 export function Cadastro() {
   const navigate = useNavigate()
@@ -25,6 +29,7 @@ export function Cadastro() {
     setEnviando(true)
     try {
       await api.auth.cadastrar(f.nome, f.email, f.senha)
+      senhaDoCadastro = f.senha
       navigate('/confirmar', { state: { email: f.email.trim() } })
     } catch (err) {
       setErros({ form: traduzirErroAuth(err) })
@@ -69,26 +74,40 @@ export function ConfirmarCadastro() {
   const inicial = ((loc.state ?? {}) as { email?: string }).email ?? ''
   const [email, setEmail] = useState(inicial)
   const [codigo, setCodigo] = useState('')
-  const [erros, setErros] = useState<Erros<'email' | 'codigo' | 'form'>>({})
+  // Recarregou a página no meio do caminho: a senha saiu da memória e é pedida de novo.
+  const [pedirSenha] = useState(() => !senhaDoCadastro)
+  const [senha, setSenha] = useState('')
+  const [confirmado, setConfirmado] = useState(false)
+  const [erros, setErros] = useState<Erros<'email' | 'codigo' | 'senha' | 'form'>>({})
   const [aviso, setAviso] = useState('')
   const [enviando, setEnviando] = useState(false)
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
-    const ee = { email: validarEmail(email), codigo: validarCodigo(codigo) }
-    if (ee.email || ee.codigo) {
+    const ee = { email: validarEmail(email), codigo: confirmado ? undefined : validarCodigo(codigo), senha: pedirSenha ? validarSenha(senha) : undefined }
+    const p = primeiroErro(ee, ['email', 'codigo', 'senha'] as const)
+    if (p) {
       setErros(ee)
-      focar(ee.email ? 'cc-email' : 'cc-codigo')
+      focar('cc-' + p)
       return
     }
     setEnviando(true)
+    let etapa: 'codigo' | 'senha' = 'codigo'
     try {
-      await api.auth.confirmarCadastro(email, codigo)
+      if (!confirmado) {
+        await api.auth.confirmarCadastro(email, codigo)
+        setConfirmado(true)
+      }
+      etapa = 'senha'
+      await api.auth.novaSenha(pedirSenha ? senha : senhaDoCadastro)
+      senhaDoCadastro = ''
       await recarregar()
       navigate('/mfa', { replace: true })
     } catch (err) {
-      setErros({ codigo: traduzirErroAuth(err) })
-      focar('cc-codigo')
+      if (etapa === 'codigo') {
+        setErros({ codigo: traduzirErroAuth(err) })
+        focar('cc-codigo')
+      } else setErros({ form: `E-mail confirmado, mas a senha não foi gravada. ${traduzirErroAuth(err)} Tente de novo.` })
     } finally {
       setEnviando(false)
     }
@@ -118,9 +137,16 @@ export function ConfirmarCadastro() {
             {(a) => <input {...a} className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />}
           </Campo>
         )}
-        <Campo id="cc-codigo" rotulo="Código de confirmação" dica="Vale por alguns minutos. Pode colar." erro={erros.codigo}>
-          {(a) => <CampoCodigo a={a} valor={codigo} mudar={setCodigo} />}
-        </Campo>
+        {!confirmado && (
+          <Campo id="cc-codigo" rotulo="Código de confirmação" dica="Vale por alguns minutos. Pode colar." erro={erros.codigo}>
+            {(a) => <CampoCodigo a={a} valor={codigo} mudar={setCodigo} />}
+          </Campo>
+        )}
+        {pedirSenha && (
+          <Campo id="cc-senha" rotulo="Senha" dica={`A senha que você criou no cadastro (pelo menos ${SENHA_MIN} caracteres).`} erro={erros.senha}>
+            {(a) => <CampoSenha a={a} valor={senha} mudar={setSenha} nova />}
+          </Campo>
+        )}
         <ErroCampo id="cc-form" erro={erros.form} />
         <p className="hint m0" role="status">
           {aviso}

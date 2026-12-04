@@ -174,6 +174,7 @@ describe('erros do banco', () => {
   it.each([
     [{ code: '23P01' }, MSG_SOBREPOSICAO, 'inicio'],
     [{ code: '23514', message: 'new row violates check constraint "evolucao_risco_combinados"' }, /plano de segurança/, 'combinados'],
+    [{ code: '23514', message: 'violates check constraint "ck_aplicacao_item9_phq_a"' }, /item 9/, 'item9'],
     [{ code: 'P0001', message: 'Paciente em alta.' }, 'Paciente em alta.', undefined],
   ])('%o', (e, msg, campo) => {
     const t = traduzirErro(e)
