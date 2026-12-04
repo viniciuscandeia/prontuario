@@ -7,6 +7,7 @@ import {
   evolucoesVigentes,
   ERRO_PRAZO,
   frequenciaEmQueda,
+  mailtoConvite,
   MSG_SOBREPOSICAO,
   primeiroErro,
   ORDEM_PACIENTE,
@@ -210,5 +211,18 @@ describe('prontuário imutável', () => {
     expect(editavel('2026-12-03T15:01:00-03:00', agora)).toBe(true)
     expect(editavel('2026-12-03T15:00:00-03:00', agora)).toBe(false)
     expect(traduzirErro({ code: ERRO_PRAZO }).mensagem).toContain('Retificar')
+  })
+})
+
+describe('mailtoConvite', () => {
+  it('monta o link com destinatário, endereço do cadastro e prazo', () => {
+    const u = new URL(mailtoConvite('bia@exemplo.com', 'https://site.test/', '09/12'))
+    expect(u.protocol).toBe('mailto:')
+    expect(decodeURIComponent(u.pathname)).toBe('bia@exemplo.com')
+    expect(u.searchParams.get('subject')).toContain('Convite')
+    const corpo = u.searchParams.get('body')!
+    expect(corpo).toContain('https://site.test/cadastro')
+    expect(corpo).toContain('bia@exemplo.com')
+    expect(corpo).toContain('09/12')
   })
 })

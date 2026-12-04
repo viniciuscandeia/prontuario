@@ -323,3 +323,20 @@ export function traduzirErroAuth(e: unknown): string {
   if ((err.message ?? '').includes('fetch')) return 'Sem conexão com o servidor. Verifique a internet e tente de novo.'
   return 'Não foi possível concluir. Tente de novo em instantes.'
 }
+
+/** Link mailto: com o convite pronto; sai do programa de e-mail da administradora. Só e-mail, link e prazo: nenhum dado clínico. */
+export function mailtoConvite(email: string, siteUrl: string, validoAte: string): string {
+  const assunto = 'Convite para o Prontuário infantojuvenil'
+  const corpo = [
+    'Olá!',
+    '',
+    'Você foi convidada(o) para usar o Prontuário infantojuvenil.',
+    '',
+    `1. Abra ${siteUrl}cadastro`,
+    `2. Cadastre-se com este e-mail: ${email}`,
+    '3. Digite o código de 6 dígitos que chegará nessa caixa de entrada (veja também o spam).',
+    '',
+    `O convite vale até ${validoAte}.`,
+  ].join('\n')
+  return `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`
+}

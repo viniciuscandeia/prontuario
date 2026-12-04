@@ -8,9 +8,10 @@ import { api } from '../lib/api'
 import type { Papel } from '../lib/contrato'
 import { ddmm, dataDeInstante } from '../lib/datas'
 import { useAcao, useConvites, useMembros } from '../lib/dados'
-import { traduzirErro, validarEmail } from '../lib/regras'
+import { mailtoConvite, traduzirErro, validarEmail } from '../lib/regras'
 
 const PAPEL: Record<Papel, string> = { terapeuta: 'Terapeuta', admin: 'Administração' }
+const SITE = () => location.origin + import.meta.env.BASE_URL
 
 export default function Convidar() {
   const { conta } = useAuth()
@@ -49,7 +50,7 @@ function ConvidarAdmin() {
     try {
       if (antigo) await apagar.mutateAsync([antigo.id])
       await criar.mutateAsync([mail, papel])
-      avisar(antigo ? `Convite renovado para ${mail}; o anterior foi cancelado. Vale por 7 dias.` : `Convite criado para ${mail}. Vale por 7 dias.`)
+      avisar(antigo ? `Convite renovado para ${mail}; o anterior foi cancelado. Vale por 7 dias.` : `Convite criado para ${mail}. Vale por 7 dias. Use "Enviar e-mail" na lista abaixo para avisar a pessoa.`)
       setEmail('')
       setErro({})
       focar('c-email')
@@ -100,7 +101,7 @@ function ConvidarAdmin() {
               )}
             </Campo>
           </div>
-          <p className="hint m0">A pessoa se cadastra com este e-mail em até 7 dias. Administração convida e cancela convites; não vê pacientes de outras terapeutas.</p>
+          <p className="hint m0">Depois de criar, envie o convite pelo seu e-mail com o botão da lista. A pessoa se cadastra com este e-mail em até 7 dias. Administração convida e cancela convites; não vê pacientes de outras terapeutas.</p>
           <ErroCampo id="c-form" erro={erro.form} />
           <div className="form-foot">
             <button type="submit" className="btn btn-primary" disabled={criar.isPending}>
@@ -130,9 +131,20 @@ function ConvidarAdmin() {
                           {PAPEL[c.papel]} · {vencido ? 'Vencido em' : 'Vale até'} {ddmm(dataDeInstante(c.expira_em))}
                         </p>
                       </div>
+                      <div className="row-actions">
+                      {!vencido && (
+                        <a
+                          className="btn btn-tonal"
+                          href={mailtoConvite(c.email, SITE(), ddmm(dataDeInstante(c.expira_em)))}
+                          aria-label={`Enviar convite por e-mail para ${c.email}`}
+                        >
+                          Enviar e-mail
+                        </a>
+                      )}
                       <button type="button" className="btn btn-ghost" aria-label={`Cancelar convite de ${c.email}`} disabled={apagar.isPending} onClick={() => cancelar(c.id, c.email)}>
                         Cancelar
                       </button>
+                      </div>
                     </li>
                   )
                 })}
