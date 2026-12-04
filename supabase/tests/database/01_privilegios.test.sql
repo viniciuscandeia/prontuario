@@ -1,4 +1,4 @@
--- Grants, RLS ligada, aal2 restritiva, search_path fixo e views security_invoker.
+-- Grants, RLS ligada, prontuário sem delete, search_path fixo e views security_invoker.
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(20);
@@ -35,25 +35,29 @@ select is((select count(*)::int from pg_class c join pg_namespace n on n.oid = c
   0, 'authenticated sem truncate/references/trigger');
 select ok(not has_table_privilege('authenticated', 'private.auditoria', 'select,insert,update,delete'),
   'authenticated sem acesso à auditoria');
-select ok(not has_table_privilege('authenticated', 'public.consentimento', 'delete'), 'consentimento sem delete');
+select is((select array_agg(c.relname::text order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+           where n.nspname = 'public' and c.relkind = 'r' and has_table_privilege('authenticated', c.oid, 'delete')),
+  array['convite', 'evolucao_objetivo', 'rascunho_evolucao'], 'delete só em convite, evolucao_objetivo e rascunho');
+select ok(not has_table_privilege('authenticated', 'public.aplicacao', 'update')
+      and not has_table_privilege('authenticated', 'public.aplicacao_dominio', 'update')
+      and not has_column_privilege('authenticated', 'public.consentimento', 'finalidade', 'update')
+      and has_column_privilege('authenticated', 'public.consentimento', 'revogado_em', 'update'),
+  'aplicação imutável; consentimento só revoga');
+select ok(not has_column_privilege('authenticated', 'public.evolucao', 'criado_em', 'insert')
+      and not has_column_privilege('authenticated', 'public.evolucao', 'criado_em', 'update')
+      and not has_column_privilege('authenticated', 'public.evolucao', 'retifica_id', 'update'),
+  'evolução: cliente não mexe em criado_em (janela de 24 h) nem em retifica_id depois');
 select ok(not has_column_privilege('authenticated', 'public.membro', 'clinica_id', 'update')
       and not has_column_privilege('authenticated', 'public.convite', 'usado_em', 'insert'),
   'grants de coluna em membro/convite');
-select ok(has_function_privilege('authenticated', 'public.criar_paciente(jsonb)', 'execute')
-      and has_function_privilege('authenticated', 'public.agendar_sessoes(jsonb, integer)', 'execute')
-      and has_function_privilege('authenticated', 'public.registrar_aplicacao(jsonb)', 'execute'),
+select ok(has_function_privilege('authenticated', 'public.criar_paciente(text, date, text, text, text, text, text, text, text, boolean)', 'execute')
+      and has_function_privilege('authenticated', 'public.agendar_sessoes(uuid, date, time, smallint, text, text, smallint)', 'execute')
+      and has_function_privilege('authenticated', 'public.registrar_aplicacao(uuid, text, date, smallint, smallint, smallint[], text, uuid)', 'execute'),
   'authenticated executa RPCs');
 
--- RLS ligada e aal2 restritiva em toda tabela de public e em storage.objects
+-- RLS ligada em toda tabela de public
 select is((select count(*)::int from pg_tables where schemaname = 'public' and not rowsecurity),
   0, 'RLS ligada em toda tabela de public');
-select is((select count(*)::int from pg_tables t where t.schemaname = 'public'
-           and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = t.tablename
-                           and p.policyname = 'aal2' and p.permissive = 'RESTRICTIVE' and p.roles = '{authenticated}')),
-  0, 'política restritiva aal2 em toda tabela de public');
-select ok(exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects'
-                  and policyname = 'aal2' and permissive = 'RESTRICTIVE'),
-  'política restritiva aal2 em storage.objects');
 select is((select count(*)::int from pg_policies where schemaname in ('public', 'storage') and 'public' = any(roles)),
   0, 'nenhuma política para PUBLIC');
 

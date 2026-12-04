@@ -4,7 +4,7 @@
 -- Logins locais (senha de teste, só local): Senha-local-123
 --   ana@exemplo.test    admin + terapeuta, 5 pacientes
 --   bruno@exemplo.test  terapeuta sem pacientes (para ver o isolamento)
--- MFA TOTP é obrigatório (aal2): o front faz o enroll no primeiro login.
+-- Sem MFA (decisão de 2026-12-04). Senha mínima no Auth: 15 caracteres.
 --
 -- O protótipo fixa "hoje" em qua 02/12/2026 (semana de 30/11). Todas as datas são deslocadas
 -- para a semana atual, mantendo os mesmos dias da semana.

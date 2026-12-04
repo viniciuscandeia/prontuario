@@ -1,4 +1,6 @@
 -- Tenancy (clinica, membro), convite, hooks de Auth e trigger de cadastro.
+-- Mexe em auth.users (tabela viva): espera curta por lock em vez de travar o Auth.
+set lock_timeout = '5s';
 
 -- ---------------------------------------------------------------- clinica
 create table public.clinica (
@@ -120,14 +122,6 @@ create policy convite_delete on public.convite for delete to authenticated
     and ((select auth.jwt()) ->> 'papel') = 'admin'
   );
 
--- MFA obrigatório.
-create policy aal2 on public.clinica as restrictive for all to authenticated
-  using (((select auth.jwt()) ->> 'aal') = 'aal2') with check (((select auth.jwt()) ->> 'aal') = 'aal2');
-create policy aal2 on public.membro as restrictive for all to authenticated
-  using (((select auth.jwt()) ->> 'aal') = 'aal2') with check (((select auth.jwt()) ->> 'aal') = 'aal2');
-create policy aal2 on public.convite as restrictive for all to authenticated
-  using (((select auth.jwt()) ->> 'aal') = 'aal2') with check (((select auth.jwt()) ->> 'aal') = 'aal2');
-
 -- Auth lê membro e convite nos hooks.
 create policy auth_admin_select on public.membro for select to supabase_auth_admin using (true);
 create policy auth_admin_select on public.convite for select to supabase_auth_admin using (true);
@@ -247,5 +241,5 @@ end;
 $$;
 revoke execute on function private.ao_criar_usuario() from public, anon, authenticated;
 
-create trigger ao_criar_usuario after insert on auth.users
+create trigger tg_ao_criar_usuario after insert on auth.users
   for each row execute function private.ao_criar_usuario();

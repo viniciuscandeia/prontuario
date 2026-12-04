@@ -7,7 +7,8 @@ create table private.auditoria (
   tabela      text not null,
   registro_id text not null,
   operacao    text not null,
-  usuario_id  uuid,
+  usuario_id  uuid,         -- null quando a escrita não vem de usuário (Auth, painel, service_role)
+  papel_bd    text not null,  -- papel do banco que escreveu (authenticated, supabase_auth_admin, postgres...)
   em          timestamptz not null default now(),
   campos      text[] not null default '{}',  -- nomes das colunas; NUNCA valores
   constraint pk_auditoria primary key (id),
@@ -62,8 +63,13 @@ begin
     where n.value is distinct from v_velho -> n.key;
   end if;
 
-  insert into private.auditoria (clinica_id, tabela, registro_id, operacao, usuario_id, campos)
-  values ((v_linha ->> 'clinica_id')::uuid, tg_table_name, v_registro_id, tg_op, auth.uid(), v_campos);
+  insert into private.auditoria (clinica_id, tabela, registro_id, operacao, usuario_id, papel_bd, campos)
+  values (
+    (v_linha ->> 'clinica_id')::uuid, tg_table_name, v_registro_id, tg_op, auth.uid(),
+    -- security definer: current_user é o dono; o papel de quem chamou fica em 'role' (ou session_user)
+    coalesce(nullif(current_setting('role', true), 'none'), session_user),
+    v_campos
+  );
 
   return null;
 end;

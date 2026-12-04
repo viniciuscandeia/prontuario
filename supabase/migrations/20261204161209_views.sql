@@ -17,24 +17,29 @@ where upper(s.periodo) <= now()
   and s.status in ('agendada', 'realizada')
   and not exists (select 1 from public.evolucao e where e.sessao_id = s.id);
 
--- Presença por paciente e semana (segunda-feira). Só conta sessões já terminadas e não canceladas.
+-- Presença por paciente e semana (segunda-feira), só sessões já terminadas e não canceladas.
+-- previstas: presença informada (realizada, falta, falta_sem_aviso ou com evolução).
+-- nao_informadas: ainda 'agendada' e sem evolução; ficam fora do denominador.
 create view public.frequencia_semanal with (security_invoker = true) as
 with base as (
   select
     s.paciente_id,
     s.data - (extract(isodow from s.data)::int - 1) as semana,
-    s.status <> 'cancelada' and upper(s.periodo) <= now() as prevista,
-    s.status = 'realizada' or e.id is not null as presente
+    s.status = 'realizada' or e.id is not null as presente,
+    s.status in ('falta', 'falta_sem_aviso') as ausente
   from public.sessao s
   left join public.evolucao e on e.sessao_id = s.id
+  where s.status <> 'cancelada'
+    and upper(s.periodo) <= now()
 )
 select
   paciente_id,
   semana,
-  count(*) filter (where prevista)::int as previstas,
-  count(*) filter (where prevista and presente)::int as presentes,
-  (round(100.0 * count(*) filter (where prevista and presente)
-         / nullif(count(*) filter (where prevista), 0)))::int as percentual
+  count(*) filter (where presente or ausente)::int as previstas,
+  count(*) filter (where presente)::int as presentes,
+  count(*) filter (where not presente and not ausente)::int as nao_informadas,
+  (round(100.0 * count(*) filter (where presente)
+         / nullif(count(*) filter (where presente or ausente), 0)))::int as percentual
 from base
 group by paciente_id, semana;
 

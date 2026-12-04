@@ -41,3 +41,6 @@ Data: 2026-12-02
 - Quais instrumentos ela aplica de fato.
 - LGPD (dados de menores exigem consentimento do responsável).
 - Backup das fotos de avaliação (Storage não entra no `pg_dump`).
+
+## Decidido (2026-12-04, autenticação)
+- **Sem MFA**: login só com e-mail e senha (≥ 15 caracteres). Por quê: decisão do usuário. Risco aceito: senha é a única barreira. TOTP seria grátis no Free; religar é 1 migration + telas.

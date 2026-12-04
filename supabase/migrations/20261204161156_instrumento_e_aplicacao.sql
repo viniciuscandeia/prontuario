@@ -34,8 +34,6 @@ insert into public.instrumento (codigo, nome, maximo, corte, idade_min, idade_ma
 
 alter table public.instrumento enable row level security;
 create policy instrumento_select on public.instrumento for select to authenticated using (true);
-create policy aal2 on public.instrumento as restrictive for all to authenticated
-  using (((select auth.jwt()) ->> 'aal') = 'aal2') with check (((select auth.jwt()) ->> 'aal') = 'aal2');
 revoke all on public.instrumento from anon, authenticated;
 grant select on public.instrumento to authenticated;
 
@@ -50,6 +48,7 @@ create table public.aplicacao (
   pontuacao          smallint not null,
   item9              smallint,
   foto_path          text,
+  retifica_id        uuid,  -- esta linha corrige outra
   criado_em          timestamptz not null default now(),
   constraint pk_aplicacao primary key (id),
   constraint uq_aplicacao_escopo unique (clinica_id, terapeuta_id, id),
@@ -57,6 +56,9 @@ create table public.aplicacao (
     references public.paciente (clinica_id, terapeuta_id, id) on delete restrict,
   constraint fk_aplicacao_instrumento foreign key (instrumento_codigo)
     references public.instrumento (codigo) on delete restrict,
+  constraint fk_aplicacao_retifica foreign key (clinica_id, terapeuta_id, retifica_id)
+    references public.aplicacao (clinica_id, terapeuta_id, id) on delete restrict,
+  constraint ck_aplicacao_retifica_outra check (retifica_id <> id),
   constraint ck_aplicacao_pontuacao check (pontuacao >= 0),
   constraint ck_aplicacao_item9 check (item9 between 0 and 3),
   -- item 9 (ideação) é obrigatório no PHQ-A e só existe nele
@@ -69,6 +71,7 @@ create table public.aplicacao (
 create index ix_aplicacao_paciente_instrumento_data on public.aplicacao (paciente_id, instrumento_codigo, data);
 create index ix_aplicacao_paciente on public.aplicacao (clinica_id, terapeuta_id, paciente_id);
 create index ix_aplicacao_instrumento on public.aplicacao (instrumento_codigo);
+create index ix_aplicacao_retifica on public.aplicacao (clinica_id, terapeuta_id, retifica_id);
 
 create function private.validar_pontuacao_aplicacao()
 returns trigger
@@ -95,13 +98,12 @@ create table public.aplicacao_dominio (
   aplicacao_id uuid not null,
   dominio      smallint not null,
   contagem     smallint not null,
-  constraint pk_aplicacao_dominio primary key (aplicacao_id, dominio),
+  constraint pk_aplicacao_dominio primary key (clinica_id, terapeuta_id, aplicacao_id, dominio),
   constraint fk_aplicacao_dominio_aplicacao foreign key (clinica_id, terapeuta_id, aplicacao_id)
     references public.aplicacao (clinica_id, terapeuta_id, id) on delete cascade,
   constraint ck_aplicacao_dominio_dominio check (dominio >= 0),
   constraint ck_aplicacao_dominio_contagem check (contagem >= 0)
 );
-create index ix_aplicacao_dominio_aplicacao on public.aplicacao_dominio (clinica_id, terapeuta_id, aplicacao_id);
 
 create function private.validar_contagem_dominio()
 returns trigger
@@ -157,9 +159,23 @@ create trigger tg_acompanhamento_atualizado_em before update on public.acompanha
   for each row execute function private.definir_atualizado_em();
 
 -- -------------------------------------------------------------- RLS e grants
-select private.aplicar_rls_escopo(t)
-from unnest(array['aplicacao', 'aplicacao_dominio', 'acompanhamento']) t;
+select private.aplicar_rls_escopo('aplicacao', '{select}');
+select private.aplicar_rls_escopo('aplicacao_dominio', '{select}');
+select private.aplicar_rls_escopo('acompanhamento');
 
--- aplicacao e aplicacao_dominio são imutáveis: corrigir = apagar e registrar de novo
-grant select, insert, delete on public.aplicacao, public.aplicacao_dominio to authenticated;
-grant select, insert, update, delete on public.acompanhamento to authenticated;
+-- aplicacao/aplicacao_dominio: insert só pela RPC registrar_aplicacao, que marca a transação com
+-- set_config('app.rpc', 'registrar_aplicacao', true). Pela Data API não há como definir esse GUC
+-- (set_config está em pg_catalog, fora do schema exposto). Sem update nem delete: corrigir = retifica_id.
+create policy aplicacao_insert on public.aplicacao for insert to authenticated
+  with check (
+    clinica_id = ((select auth.jwt()) ->> 'clinica_id')::uuid and terapeuta_id = (select auth.uid())
+    and (select current_setting('app.rpc', true)) = 'registrar_aplicacao'
+  );
+create policy aplicacao_dominio_insert on public.aplicacao_dominio for insert to authenticated
+  with check (
+    clinica_id = ((select auth.jwt()) ->> 'clinica_id')::uuid and terapeuta_id = (select auth.uid())
+    and (select current_setting('app.rpc', true)) = 'registrar_aplicacao'
+  );
+
+grant select, insert on public.aplicacao, public.aplicacao_dominio to authenticated;
+grant select, insert, update on public.acompanhamento to authenticated;
