@@ -225,6 +225,21 @@ export function vigentes<T extends { id: string; retifica_id?: string | null }>(
   return l.filter((x) => !corrigidas.has(x.id))
 }
 
+/**
+ * Evoluções vigentes, cada uma ligada à sessão da agenda. A retificação é gravada sem `sessao_id`
+ * (o banco tem índice único por sessão e a original já ocupa a vaga); aqui ela herda a sessão
+ * da primeira versão da cadeia `retifica_id` que tiver uma.
+ */
+export function evolucoesVigentes<T extends { id: string; retifica_id?: string | null; sessao_id: string | null }>(l: T[]): T[] {
+  const porId = new Map(l.map((x) => [x.id, x]))
+  const sessaoDa = (x: T | undefined, visto = new Set<string>()): string | null => {
+    if (!x || visto.has(x.id)) return null
+    visto.add(x.id)
+    return x.sessao_id ?? sessaoDa(x.retifica_id ? porId.get(x.retifica_id) : undefined, visto)
+  }
+  return vigentes(l).map((x) => (x.sessao_id || !x.retifica_id ? x : { ...x, sessao_id: sessaoDa(x) }))
+}
+
 // ---------- Erros do banco ----------
 
 export interface ErroTraduzido {

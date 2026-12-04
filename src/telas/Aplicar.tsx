@@ -52,7 +52,9 @@ function CarregarRetificacao({ st, id }: { st: EstadoAplicar; id: string }) {
   const dom = useAplicacaoDominios()
   const falha = ap.error ?? dom.error
   const a = ap.data?.find((x) => x.id === id)
-  if (falha || ap.isPending || dom.isPending || !a)
+  // Já retificada (ex.: Voltar depois de salvar): outra retificação deixaria duas versões vigentes, para sempre.
+  const jaRetificada = ap.data?.some((x) => x.retifica_id === id)
+  if (falha || ap.isPending || dom.isPending || !a || jaRetificada)
     return (
       <div className="screen narrow">
         <Titulo>Retificar aplicação</Titulo>
@@ -61,7 +63,7 @@ function CarregarRetificacao({ st, id }: { st: EstadoAplicar; id: string }) {
         ) : ap.isPending || dom.isPending ? (
           <Carregando linhas={5} />
         ) : (
-          <p className="lead">Essa aplicação não foi encontrada.</p>
+          <p className="lead">{a ? 'Essa aplicação já foi retificada. Para corrigir de novo, use a versão mais recente na ficha.' : 'Essa aplicação não foi encontrada.'}</p>
         )}
       </div>
     )
@@ -196,10 +198,11 @@ function Tela({ st, base }: { st: EstadoAplicar; base?: Base }) {
       if (codigo === 'PHQ-A' && Number(f.item9) > 0 && !((base?.a.item9 ?? 0) > 0)) {
         navigate('/evolucoes/nova', {
           state: estadoEvolucao(f.paciente, voltar, undefined, 'item9'),
+          replace: !!base,
         })
         return
       }
-      navigate(voltar)
+      navigate(voltar, { replace: !!base })
       avisar(`${I.nome} de ${primeiro} ${base ? 'retificado' : 'registrado'}: ${pontuacao} (${faixa(codigo, pontuacao)}).`)
     } catch (err) {
       // A foto subiu mas a aplicação não: apaga para não deixar arquivo solto no bucket.

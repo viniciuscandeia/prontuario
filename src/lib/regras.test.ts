@@ -4,6 +4,7 @@ import { somarDias } from './datas'
 import {
   diasSemEvolucao,
   editavel,
+  evolucoesVigentes,
   ERRO_PRAZO,
   frequenciaEmQueda,
   MSG_SOBREPOSICAO,
@@ -187,6 +188,18 @@ describe('prontuário imutável', () => {
       { id: 'c' },
     ]
     expect(vigentes(l).map((x) => x.id)).toEqual(['b', 'c'])
+  })
+  it('a retificação herda a sessão da original, mesmo em cadeia', () => {
+    const l = [
+      { id: 'c', retifica_id: 'b', sessao_id: null },
+      { id: 'b', retifica_id: 'a', sessao_id: null },
+      { id: 'a', retifica_id: null, sessao_id: 's1' },
+      { id: 'd', retifica_id: null, sessao_id: null },
+    ]
+    expect(evolucoesVigentes(l)).toEqual([
+      { id: 'c', retifica_id: 'b', sessao_id: 's1' },
+      { id: 'd', retifica_id: null, sessao_id: null },
+    ])
   })
   it('evolução editável só nas 24 h após o registro', () => {
     const agora = Date.parse('2026-12-04T15:00:00-03:00')

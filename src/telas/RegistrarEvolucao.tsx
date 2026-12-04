@@ -60,11 +60,13 @@ function Corrigir({ st, corrigir }: { st: EstadoEvolucao; corrigir: NonNullable<
       </div>
     )
   const e = ev.data?.find((x) => x.id === corrigir.id)
-  if (!e)
+  // Alvo já retificado (ex.: Voltar depois de salvar): corrigir de novo criaria duas versões vigentes, para sempre.
+  const jaRetificada = ev.data?.some((x) => x.retifica_id === corrigir.id)
+  if (!e || jaRetificada)
     return (
       <div className="screen">
         <Titulo>{titulo}</Titulo>
-        <p className="lead">Essa evolução não foi encontrada.</p>
+        <p className="lead">{e ? 'Essa evolução já foi retificada. Para corrigir de novo, use a versão mais recente na ficha.' : 'Essa evolução não foi encontrada.'}</p>
       </div>
     )
   const base: FormEvolucao = {
@@ -207,14 +209,15 @@ function Tela({ st, base, criadoEm }: { st: EstadoEvolucao; base?: FormEvolucao;
         })
         id = corrigir.id
       } else if (corrigir) {
-        // Retificação: linha nova apontando a anterior. Sem sessao_id: a sessão já está ligada à original (único por sessão).
+        // Retificação: linha nova apontando a anterior. Sem sessao_id (índice único por sessão, ocupado pela original);
+        // a ligação com a agenda vem pela cadeia retifica_id (evolucoesVigentes).
         id = await api.criarEvolucao({ ...campos, paciente_id: pid, sessao_id: null, retifica_id: corrigir.id }, f.objetivos)
       } else {
         id = await api.criarEvolucao({ ...campos, paciente_id: pid, sessao_id: f.sessao_id }, f.objetivos)
         await api.apagarRascunho(pid).catch(() => {})
       }
       await Promise.all(['evolucao', 'evolucao_objetivo', 'sessao'].map((t) => qc.invalidateQueries({ queryKey: [t] })))
-      navigate(corrigir || voltar.startsWith('/pacientes/') || !['/', '/agenda'].includes(voltar) ? `/pacientes/${pid}` : voltar, { state: { nova: id } })
+      navigate(corrigir || voltar.startsWith('/pacientes/') || !['/', '/agenda'].includes(voltar) ? `/pacientes/${pid}` : voltar, { state: { nova: id }, replace: !!corrigir })
       const n = primeiroNome(p?.nome ?? '')
       avisar(corrigir?.modo === 'editar' ? `Evolução de ${n} atualizada.` : corrigir ? `Retificação da evolução de ${n} salva.` : `Evolução de ${n} salva.`)
     } catch (err) {

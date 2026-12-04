@@ -3,12 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Paciente, Responsavel, Uuid } from './contrato'
 import { api } from './api'
 import { idade, idadeTexto, hoje } from './datas'
-import { vigentes } from './regras'
+import { evolucoesVigentes, vigentes } from './regras'
 
 export const usePacientes = () => useQuery({ queryKey: ['paciente'], queryFn: api.pacientes })
 export const useResponsaveis = () => useQuery({ queryKey: ['responsavel'], queryFn: api.responsaveis })
 export const useObjetivos = () => useQuery({ queryKey: ['objetivo'], queryFn: api.objetivos })
-export const useEvolucoes = () => useQuery({ queryKey: ['evolucao'], queryFn: api.evolucoes, select: vigentes })
+export const useEvolucoes = () => useQuery({ queryKey: ['evolucao'], queryFn: api.evolucoes, select: evolucoesVigentes })
 /** Inclui as versões retificadas (para "ver versão anterior"). */
 export const useEvolucoesTodas = () => useQuery({ queryKey: ['evolucao'], queryFn: api.evolucoes })
 export const useEvolucaoObjetivos = () => useQuery({ queryKey: ['evolucao_objetivo'], queryFn: api.evolucaoObjetivos })

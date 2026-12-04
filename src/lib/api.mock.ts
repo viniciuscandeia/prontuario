@@ -333,7 +333,7 @@ export const apiMock: Api = {
   sessoes: (de, ate) => q('sessoes', () => sessoes.filter((s) => s.data >= de && s.data <= ate).sort((a, b) => (a.data + a.inicio).localeCompare(b.data + b.inicio))),
   sessoesPendentes: () => q('sessoesPendentes', pendentes),
   frequencia: (desde) => q('frequencia', () => frequencia().filter((f) => f.semana >= desde)),
-  aplicacoes: () => q('aplicacoes', () => [...aplicacoes].sort((a, b) => a.data.localeCompare(b.data))),
+  aplicacoes: () => q('aplicacoes', () => [...aplicacoes].sort((a, b) => a.data.localeCompare(b.data) || a.criado_em.localeCompare(b.criado_em))),
   aplicacaoDominios: () => q('aplicacaoDominios', () => dominios),
   acompanhamentos: () => q('acompanhamentos', () => [...acompanhamentos].sort((a, b) => a.previsto_para.localeCompare(b.previsto_para))),
   convites: () => q('convites', () => convites.filter((c) => !c.usado_em)),
