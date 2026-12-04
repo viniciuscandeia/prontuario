@@ -41,4 +41,10 @@ describe('Guarda (sessão obrigatória)', () => {
     abrir()
     expect(await screen.findByText('dados clínicos')).toBeInTheDocument()
   })
+  it('sessão sem clinica_id no JWT não mostra dados', async () => {
+    conta.mockResolvedValue({ ...ANA, clinicaId: null })
+    abrir()
+    expect(await screen.findByRole('button', { name: 'Sair' })).toBeInTheDocument()
+    expect(screen.queryByText('dados clínicos')).toBeNull()
+  })
 })
