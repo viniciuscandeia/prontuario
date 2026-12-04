@@ -70,7 +70,7 @@ function ConvidarAdmin() {
         <Titulo>Convidar</Titulo>
         <p className="subtitle">Só quem tem convite consegue criar conta na clínica.</p>
       </header>
-      <section className="panel">
+      <section className="panel p-list-pad">
         <form className="form" noValidate onSubmit={enviar}>
           <div className="field-row">
             <Campo id="c-email" rotulo="E-mail da pessoa" erro={erro.email}>

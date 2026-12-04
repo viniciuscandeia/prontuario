@@ -6,13 +6,14 @@ import { Icone } from './Icone'
  * h1 da tela. Ao montar (= ao navegar), recebe o foco e dá nome à aba, como o afterNav do protótipo.
  * Mantém o mesmo elemento entre carregando e carregado, para não roubar o foco duas vezes.
  */
-export function Titulo({ children, className = 'title serif' }: { children: ReactNode; className?: string }) {
+export function Titulo({ children, className = 'title serif', aba }: { children: ReactNode; className?: string; aba?: string }) {
   const ref = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     ref.current?.focus({ preventScroll: true })
   }, [])
   useEffect(() => {
-    const t = ref.current?.textContent?.replace(/\s+/g, ' ').trim()
+    // `aba`: título fixo quando o h1 traz dado de paciente (o histórico do navegador grava títulos em disco).
+    const t = aba ?? ref.current?.textContent?.replace(/\s+/g, ' ').trim()
     if (t) document.title = `${t} — Consultório`
   })
   return (

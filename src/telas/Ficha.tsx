@@ -92,7 +92,7 @@ function Conteudo({ p, resp, respErro, nova }: { p: Paciente; resp: ReturnType<t
     <>
       <header className="page-head">
         <div className="p-head">
-          <Titulo>
+          <Titulo aba="Ficha">
             {p.nome} {anos !== null && <span className="age">{idadeTexto(anos)}</span>}
           </Titulo>
           <div className="chips">
