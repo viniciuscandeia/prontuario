@@ -224,7 +224,8 @@ async function q<T>(nome: string, f: () => T): Promise<T> {
 
 // ---------- auth simulado ----------
 // Senha "errada" falha; código "000000" falha; e-mail começando com "novo" não tem MFA ainda.
-const CHAVE = 'sb-prontuario-auth'
+// Chave própria: o cliente supabase-js também sobe e apagaria uma sessão inválida em 'sb-prontuario-auth'.
+const CHAVE = 'prontuario:mock-auth'
 interface EstadoMock { email: string; nome: string; aal: 'aal1' | 'aal2'; temFator: boolean }
 const ouvintes = new Set<() => void>()
 const lerAuth = (): EstadoMock | null => JSON.parse(sessionStorage.getItem(CHAVE) ?? 'null')
