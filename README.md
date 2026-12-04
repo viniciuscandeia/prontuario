@@ -42,7 +42,7 @@ Toda tela tem os estados de carregando, vazio, erro e dado parcial.
 - **Auditoria**: quem alterou, quando e quais colunas, **nunca os valores**.
 - **Sessão**: fica só na aba (`sessionStorage`), cai após 15 minutos sem uso e some ao fechar a aba.
 - **Página**: CSP por meta tag, fontes locais, nenhum script de terceiros.
-- **Backup** (a ativar): workflow diário pronto em `backup/`, cifrado com `age`, para rodar num repositório privado separado.
+- **Backup** (a ativar): workflow pronto (a cada 3 dias) em `backup/`, cifrado com `age`, para rodar num repositório privado separado.
 
 Os riscos aceitos e o que falta antes de dados reais estão em [`docs/plano.md`](docs/plano.md).
 

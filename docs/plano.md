@@ -216,7 +216,7 @@ Cada tela cobre carregando, vazio, erro e parcial, em WCAG 2.2 AA.
 - Operador do Supabase (Owners da organização) vê todos os dados pelo painel; RLS não protege contra ele.
 - XSS: o token fica em `sessionStorage`. Mitigação: CSP por meta tag, nenhum script de terceiros, fontes locais.
 - Timeout de sessão no servidor e checagem de senha vazada só existem no Pro. No Free, ficam no cliente.
-- Free sem backup: Action diário. As fotos ficam pendentes.
+- Free sem backup: Action a cada 3 dias (perda máxima de ~3 dias de dados). As fotos ficam pendentes.
 - **O cadastro revela se um e-mail tem convite** (revisão de 2026-12-04, L7): o hook Before User Created só sabe recusar, então e-mail sem convite recebe erro e e-mail convidado recebe sucesso. Dá para descobrir quem foi convidado tentando cadastrar. Sem servidor próprio não há conserto; o rate limit do Auth limita a varredura.
 
 ## Ainda a investigar (não bloqueia o início)

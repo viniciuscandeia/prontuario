@@ -23,7 +23,7 @@ Data: 2026-12-02
 
 - **Socially Savvy** (2026-12-04): terceiro instrumento, a grade que ela fotografou. Registra itens marcados em 7 domínios (Joint Attending 9, Social Play 24, Self-regulation 18, Social/Emotional 6, Social Language 24, Classroom/Group Behavior 23, Non Verbal 6; total 110). Total somado sozinho; quanto maior, melhor; sem corte nem idade fixa. Ficha mostra tabela por domínio (última aplicação contra a anterior).
 - **Backend** (2026-12-04): Supabase plano grátis, região São Paulo, conta em nome da terapeuta. Por quê: decisão do usuário; migrar para Pro quando volume ou risco justificar.
-- **Backup** (2026-12-04): diário, criptografado com `age`, no Google Drive da terapeuta, via GitHub Action em repo privado (`backup/`). Retenção 30 diários + 12 mensais. Por quê: plano grátis não tem backup; ela é dona dos dados.
+- **Backup** (2026-12-04): a cada 3 dias (decisão de 2026-12-05; era diário), criptografado com `age`, no Google Drive da terapeuta, via GitHub Action em repo privado (`backup/`). Retenção: 30 dias de recentes (~10) + 12 mensais. Por quê: plano grátis não tem backup; ela é dona dos dados.
 
 ## Assumido (2026-12-04)
 - **Identidade da grade**: assumido Socially Savvy pelos domínios da foto; máximos lidos da folha. Confirmar com a psicóloga.
