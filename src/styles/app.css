@@ -473,3 +473,6 @@ dialog.viewer:not([open]){display:none}
 .form-largo{max-width:40rem}
 .hint-ok{color:var(--ok)}
 .hint-forte{color:var(--text);font-weight:600}
+
+/* Troca de tema: a animação é o clip-path circular feito em Tema.tsx; sem o cross-fade padrão. */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
