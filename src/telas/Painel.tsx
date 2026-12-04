@@ -147,7 +147,7 @@ export default function Painel() {
                             type="button"
                             className="btn btn-tonal"
                             aria-label={`Registrar evolução de ${p.paciente_nome}`}
-                            onClick={() => registrar(p.paciente_id, { id: p.id, data: p.data, tipo: p.tipo, duracao_min: (minutos(p.fim.slice(0, 5)) - minutos(p.inicio.slice(0, 5))) as Sessao['duracao_min'] })}
+                            onClick={() => registrar(p.paciente_id, { id: p.id, data: p.data, tipo: p.tipo, duracao_min: (p.fim ? minutos(p.fim.slice(0, 5)) - minutos(p.inicio.slice(0, 5)) : 50) as Sessao['duracao_min'] })}
                           >
                             Registrar evolução
                           </button>

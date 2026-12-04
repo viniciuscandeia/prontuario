@@ -28,6 +28,7 @@ import type {
   Uuid,
 } from './contrato'
 import { BUCKET_FOTO } from './contrato'
+import type { Database, Json } from './database.types'
 import { ERRO_PRAZO } from './regras'
 import { STORAGE_KEY, supabase } from './supabase'
 
@@ -40,7 +41,7 @@ export interface Conta {
 }
 
 export type CamposEvolucao = Pick<Evolucao, 'data' | 'duracao_min' | 'tipo' | 'temas' | 'intervencoes' | 'humor' | 'risco' | 'combinados'>
-export type NovaEvolucao = Omit<Evolucao, 'id' | 'clinica_id' | 'terapeuta_id' | 'criado_em' | 'atualizado_em'>
+export type NovaEvolucao = Omit<Evolucao, 'id' | 'clinica_id' | 'terapeuta_id' | 'criado_em' | 'atualizado_em' | 'retifica_id'> & { retifica_id?: Uuid | null }
 export type EdicaoPaciente = Partial<Pick<Paciente, 'nome' | 'nascimento' | 'escola' | 'queixa' | 'situacao' | 'situacao_nota' | 'pausa_ate'>>
 export type EdicaoResponsavel = Partial<Pick<Responsavel, 'nome' | 'parentesco' | 'telefone'>>
 export interface NovoAcompanhamento {
@@ -107,6 +108,11 @@ export interface Api {
 }
 
 // ---------------- implementação real ----------------
+
+// Os tipos gerados não marcam argumento de função como anulável. Sem default no SQL: o banco aceita null,
+// então só se ajusta o tipo. Com default: omitir (undefined) dá o mesmo null do default.
+const nulo = (v: string | null) => v as string
+const omitir = <X,>(v: X | null) => v ?? undefined
 
 function ok<T>(r: { data: unknown; error: unknown }): T {
   if (r.error) throw r.error
@@ -182,7 +188,15 @@ const apiReal: Api = {
   sessoes: async (de, ate) =>
     ok(await db.from('sessao').select('*').gte('data', de).lte('data', ate).order('data').order('inicio')),
   sessoesPendentes: async () => ok(await db.from('sessao_pendente').select('*').order('data').order('inicio')),
-  frequencia: async (desde) => ok(await db.from('frequencia_semanal').select('*').gte('semana', desde)),
+  // Colunas de view chegam anuláveis nos tipos gerados; na prática só percentual é null.
+  frequencia: async (desde) =>
+    ok<Database['public']['Views']['frequencia_semanal']['Row'][]>(await db.from('frequencia_semanal').select('*').gte('semana', desde)).map((f) => ({
+      ...f,
+      semana: f.semana ?? '',
+      previstas: f.previstas ?? 0,
+      presentes: f.presentes ?? 0,
+      nao_informadas: f.nao_informadas ?? 0,
+    })),
   aplicacoes: async () => ok(await db.from('aplicacao').select('*').order('data').order('criado_em')),
   aplicacaoDominios: async () => ok(await db.from('aplicacao_dominio').select('*')),
   acompanhamentos: async () => ok(await db.from('acompanhamento').select('*').order('previsto_para')),
@@ -195,12 +209,12 @@ const apiReal: Api = {
     ok(
       await db.rpc('criar_paciente', {
         p_nome: e.nome,
-        p_nascimento: e.nascimento,
-        p_escola: e.escola,
+        p_nascimento: nulo(e.nascimento),
+        p_escola: nulo(e.escola),
         p_queixa: e.queixa,
         p_resp_nome: e.responsavel.nome,
         p_resp_parentesco: e.responsavel.parentesco,
-        p_resp_telefone: e.responsavel.telefone,
+        p_resp_telefone: nulo(e.responsavel.telefone),
         p_consent_versao: e.consentimento.versao_texto,
         p_consent_canal: e.consentimento.canal,
         p_consent_foto: e.consentimento.foto,
@@ -229,7 +243,7 @@ const apiReal: Api = {
     void ok(
       await db
         .from('rascunho_evolucao')
-        .upsert({ paciente_id, conteudo, atualizado_em: new Date().toISOString() }, { onConflict: 'usuario_id,paciente_id' }),
+        .upsert({ paciente_id, conteudo: conteudo as unknown as NonNullable<Json>, atualizado_em: new Date().toISOString() }, { onConflict: 'usuario_id,paciente_id' }),
     ),
   apagarRascunho: async (pacienteId) => void ok(await db.from('rascunho_evolucao').delete().eq('paciente_id', pacienteId)),
   async agendarSessoes(e, semanas) {
@@ -240,7 +254,7 @@ const apiReal: Api = {
         p_inicio: e.inicio,
         p_duracao_min: e.duracao_min,
         p_tipo: e.tipo,
-        p_nota: e.nota,
+        p_nota: omitir(e.nota),
         p_semanas: semanas,
       }),
     )
@@ -254,11 +268,11 @@ const apiReal: Api = {
         p_paciente_id: e.paciente_id,
         p_instrumento_codigo: e.instrumento_codigo,
         p_data: e.data,
-        p_pontuacao: e.dominios ? null : e.pontuacao,
-        p_item9: e.item9,
-        p_dominios: e.dominios,
-        p_foto_path: e.foto_path,
-        p_retifica_id: e.retifica_id ?? null,
+        p_pontuacao: e.dominios ? undefined : e.pontuacao,
+        p_item9: omitir(e.item9),
+        p_dominios: omitir(e.dominios),
+        p_foto_path: omitir(e.foto_path),
+        p_retifica_id: omitir(e.retifica_id ?? null),
       }),
     ),
   async enviarFoto(foto, clinicaId, usuarioId) {

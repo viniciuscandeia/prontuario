@@ -133,7 +133,7 @@ function sessao(pid: string, data: string, inicio: string, tipo: TipoAtendimento
     const t = TEXTOS[pid]?.[k] ?? { temas: 'Sessão de acompanhamento. Retomamos os combinados da semana anterior.' }
     evolucoes.push({
       id: uuid(), paciente_id: pid, sessao_id: s.id, data, duracao_min: 50, tipo, temas: t.temas, intervencoes: null,
-      humor: t.humor ?? null, risco: t.risco ?? 0, combinados: t.combinados ?? null, ...esc,
+      humor: t.humor ?? null, risco: t.risco ?? 0, combinados: t.combinados ?? null, retifica_id: null, ...esc,
       // Registrada logo depois da sessão: as de hoje ainda editáveis, as antigas só por retificação.
       ...((c) => ({ criado_em: c, atualizado_em: c }))(new Date(Date.parse(`${data}T${inicio}:00-03:00`) + 50 * 60000).toISOString()),
     })
@@ -196,7 +196,7 @@ const A = (pid: string, cod: Aplicacao['instrumento_codigo'], pts: number[], dat
   pts.forEach((p, i) =>
     aplicacoes.push({
       id: uuid(), paciente_id: pid, instrumento_codigo: cod, data: rel(datas[i]!), pontuacao: p,
-      item9: cod === 'PHQ-A' ? 0 : null, foto_path: null, criado_em: new Date(`${rel(datas[i]!)}T12:00:00-03:00`).toISOString(), ...esc,
+      item9: cod === 'PHQ-A' ? 0 : null, foto_path: null, retifica_id: null, criado_em: new Date(`${rel(datas[i]!)}T12:00:00-03:00`).toISOString(), ...esc,
     }),
   )
 A('p-rafael', 'SCARED', [41, 39, 37, 34, 31, 29, 27, 25, 22], ['2026-08-12', '2026-08-26', '2026-09-09', '2026-09-23', '2026-10-07', '2026-10-21', '2026-11-04', '2026-11-11', '2026-11-25'])
@@ -358,7 +358,7 @@ export const apiMock: Api = {
     q('criarEvolucao', () => {
       if (e.risco === 2 && !e.combinados?.trim()) erro('23514', 'violates check constraint "ck_evolucao_risco_combinados"')
       const id = uuid()
-      evolucoes.push({ ...e, id, ...esc, ...carimbo() })
+      evolucoes.push({ ...e, retifica_id: e.retifica_id ?? null, id, ...esc, ...carimbo() })
       objs.forEach((objetivo_id) => evoObj.push({ evolucao_id: id, objetivo_id, ...esc }))
       const s = sessoes.find((x) => x.id === e.sessao_id)
       if (s?.status === 'agendada') s.status = 'realizada'
@@ -375,7 +375,7 @@ export const apiMock: Api = {
       incluir.forEach((objetivo_id) => evoObj.push({ evolucao_id: id, objetivo_id, ...esc }))
     }),
   salvarRascunho: (pid, conteudo) =>
-    q('salvarRascunho', () => void rascunhos.set(pid, { usuario_id: EU, paciente_id: pid, conteudo, atualizado_em: agoraISO() })),
+    q('salvarRascunho', () => void rascunhos.set(pid, { usuario_id: EU, clinica_id: CLINICA, paciente_id: pid, conteudo, atualizado_em: agoraISO() })),
   apagarRascunho: (pid) => q('apagarRascunho', () => void rascunhos.delete(pid)),
   agendarSessoes: (e, semanas) =>
     q('agendarSessoes', () => {

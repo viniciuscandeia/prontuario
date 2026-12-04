@@ -1,6 +1,7 @@
-// Tipos escritos à mão a partir de docs/contrato-schema.md.
-// Trocar por `src/lib/database.types.ts` (supabase gen types) quando a sessão de banco publicar.
-// Colunas de escopo (clinica_id, terapeuta_id) vêm dos defaults: o cliente nunca as envia.
+// Linhas do banco: vêm de `database.types.ts` (supabase gen types, gerado pela sessão de banco; não editar).
+// O banco usa text + check em vez de enum, então o gerado diz `string`; aqui só se estreitam essas colunas
+// para os valores do contrato. Colunas de escopo (clinica_id, terapeuta_id) vêm dos defaults: o cliente nunca as envia.
+import type { Database } from './database.types'
 
 export type Uuid = string
 export type DataISO = string // 'YYYY-MM-DD'
@@ -16,174 +17,40 @@ export type CodigoInstrumento = 'SCARED' | 'PHQ-A' | 'SOCIALLY_SAVVY'
 export type Risco = 0 | 1 | 2
 export type CanalConsentimento = 'presencial_assinado' | 'digital'
 export type TipoAcompanhamento = 'reaplicacao' | 'devolutiva'
-
-interface Escopo {
-  clinica_id: Uuid
-  terapeuta_id: Uuid
-}
-interface Datas {
-  criado_em: Instante
-  atualizado_em: Instante
-}
-
-export interface Clinica {
-  id: Uuid
-  nome: string
-}
-
-export interface Membro extends Datas {
-  clinica_id: Uuid
-  usuario_id: Uuid
-  papel: Papel
-  nome_exibicao: string
-  registro_crp: string | null
-  ativo: boolean
-}
-
-export interface Convite {
-  id: Uuid
-  clinica_id: Uuid
-  email: string
-  papel: Papel
-  expira_em: Instante
-  usado_em: Instante | null
-  criado_por: Uuid
-  criado_em: Instante
-}
-
-export interface Paciente extends Escopo, Datas {
-  id: Uuid
-  nome: string
-  nascimento: DataISO | null
-  escola: string | null
-  queixa: string
-  inicio: DataISO
-  situacao: Situacao
-  situacao_nota: string | null
-  pausa_ate: DataISO | null
-}
-
-export interface Responsavel extends Escopo, Datas {
-  id: Uuid
-  paciente_id: Uuid
-  nome: string
-  parentesco: string
-  telefone: string | null
-  principal: boolean
-}
-
-export interface Objetivo extends Escopo, Datas {
-  id: Uuid
-  paciente_id: Uuid
-  texto: string
-  status: StatusObjetivo
-  desde: DataISO
-  alcancado_em: Instante | null
-}
-
-export interface Sessao extends Escopo, Datas {
-  id: Uuid
-  paciente_id: Uuid
-  data: DataISO
-  inicio: string // 'HH:MM:SS'
-  duracao_min: Duracao
-  fuso: string
-  tipo: TipoAtendimento
-  nota: string | null
-  status: StatusSessao
-}
-
-export interface Evolucao extends Escopo, Datas {
-  id: Uuid
-  paciente_id: Uuid
-  sessao_id: Uuid | null
-  /** Esta linha corrige outra (retificação). */
-  retifica_id?: Uuid | null
-  data: DataISO
-  duracao_min: Duracao
-  tipo: TipoAtendimento
-  temas: string
-  intervencoes: string | null
-  humor: number | null
-  risco: Risco
-  combinados: string | null
-}
-
-export interface RascunhoEvolucao {
-  usuario_id: Uuid
-  paciente_id: Uuid
-  conteudo: FormEvolucao
-  atualizado_em: Instante
-}
-
-export interface Aplicacao extends Escopo {
-  id: Uuid
-  paciente_id: Uuid
-  instrumento_codigo: CodigoInstrumento
-  data: DataISO
-  pontuacao: number
-  item9: number | null
-  foto_path: string | null
-  retifica_id?: Uuid | null
-  criado_em: Instante
-}
-
-export interface AplicacaoDominio extends Escopo {
-  aplicacao_id: Uuid
-  dominio: number
-  contagem: number
-}
-
 export type FinalidadeConsentimento = 'tratamento' | 'registro_foto'
 
-export interface Consentimento extends Escopo {
-  id: Uuid
-  paciente_id: Uuid
-  responsavel_id: Uuid
-  finalidade: FinalidadeConsentimento
-  versao_texto: string
-  canal: CanalConsentimento
-  concedido_em: Instante
-  revogado_em: Instante | null
-}
+type T = Database['public']['Tables']
+type V = Database['public']['Views']
+/** Linha gerada com as colunas de check trocadas pelos valores do contrato. */
+type Com<R, O> = Omit<R, keyof O> & O
 
-export interface Acompanhamento extends Escopo, Datas {
-  id: Uuid
-  paciente_id: Uuid
-  tipo: TipoAcompanhamento
-  instrumento_codigo: CodigoInstrumento | null
-  previsto_para: DataISO
-  descricao: string | null
-  concluido_em: Instante | null
-}
+export type Clinica = T['clinica']['Row']
+export type Membro = Com<T['membro']['Row'], { papel: Papel }>
+export type Convite = Com<T['convite']['Row'], { papel: Papel }>
+export type Paciente = Com<T['paciente']['Row'], { situacao: Situacao }>
+export type Responsavel = T['responsavel']['Row']
+export type Objetivo = Com<T['objetivo']['Row'], { status: StatusObjetivo }>
+/** `periodo` é do banco (default + trigger): o front não lê nem envia. */
+export type Sessao = Com<Omit<T['sessao']['Row'], 'periodo'>, { duracao_min: Duracao; tipo: TipoAtendimento; status: StatusSessao }>
+/** `retifica_id`: esta linha corrige outra (retificação). */
+export type Evolucao = Com<T['evolucao']['Row'], { duracao_min: Duracao; tipo: TipoAtendimento; risco: Risco }>
+export type RascunhoEvolucao = Com<T['rascunho_evolucao']['Row'], { conteudo: FormEvolucao }>
+export type Aplicacao = Com<T['aplicacao']['Row'], { instrumento_codigo: CodigoInstrumento }>
+export type AplicacaoDominio = T['aplicacao_dominio']['Row']
+export type Consentimento = Com<T['consentimento']['Row'], { finalidade: FinalidadeConsentimento; canal: CanalConsentimento }>
+export type Acompanhamento = Com<T['acompanhamento']['Row'], { tipo: TipoAcompanhamento; instrumento_codigo: CodigoInstrumento | null }>
 
 /** view sessao_pendente */
-export interface SessaoPendente {
-  id: Uuid
-  paciente_id: Uuid
-  paciente_nome: string
-  data: DataISO
-  inicio: string
-  fim: string
-  tipo: TipoAtendimento
-  nota: string | null
-}
+export type SessaoPendente = Com<V['sessao_pendente']['Row'], { tipo: TipoAtendimento }>
 
-/** view frequencia_semanal */
-export interface FrequenciaSemanal {
-  paciente_id: Uuid
-  semana: DataISO
-  /** Sessões passadas com presença informada (realizada, falta, falta sem aviso ou com evolução). */
-  previstas: number
-  presentes: number
-  /** Passadas, ainda 'agendada' e sem evolução: fora do denominador. */
-  nao_informadas: number
-  percentual: number | null
-}
+/**
+ * view frequencia_semanal. O gerado traz as colunas de view como anuláveis; `api.frequencia` normaliza.
+ * previstas: sessões passadas com presença informada; nao_informadas: passadas, ainda 'agendada' e sem evolução.
+ */
+export type FrequenciaSemanal = Com<V['frequencia_semanal']['Row'], { semana: DataISO; previstas: number; presentes: number; nao_informadas: number }>
 
 // ---- Entradas das RPCs ----
 // Forma usada pelas telas; api.ts traduz para os parâmetros nomeados p_* do contrato.
-// Trocar pelos tipos gerados (database.types.ts) quando chegarem.
 
 export interface CriarPacienteEntrada {
   nome: string
