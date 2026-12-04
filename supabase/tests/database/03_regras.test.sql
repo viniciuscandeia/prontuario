@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 grant execute on all functions in schema extensions to authenticated;
-select plan(41);
+select plan(42);
 
 insert into public.clinica (id, nome) values ('c1000000-0000-4000-8000-000000000001', 'Clínica X');
 insert into public.convite (clinica_id, email, papel, criado_por) values
@@ -91,6 +91,8 @@ select throws_ok($$insert into public.aplicacao (paciente_id, instrumento_codigo
   '23514', null, 'item9 fora do PHQ-A rejeitado');
 select lives_ok($$insert into public.aplicacao (paciente_id, instrumento_codigo, pontuacao, item9) values ('9a000000-0000-4000-8000-000000000001', 'PHQ-A', 10, 1)$$,
   'PHQ-A com item9 aceito');
+select lives_ok($$select public.registrar_aplicacao('{"paciente_id":"9a000000-0000-4000-8000-000000000001","instrumento_codigo":"SCARED","pontuacao":12,"dominios":null}')$$,
+  'registrar_aplicacao aceita dominios null em instrumento sem domínios');
 select throws_ok($$insert into public.aplicacao (paciente_id, instrumento_codigo, pontuacao) values ('9a000000-0000-4000-8000-000000000001', 'SCARED', 83)$$,
   'P0001', null, 'pontuação acima do máximo rejeitada');
 select throws_ok($$insert into public.aplicacao (paciente_id, instrumento_codigo, pontuacao, foto_path) values ('9a000000-0000-4000-8000-000000000001', 'SCARED', 10, 'outra/pasta/x.jpg')$$,

@@ -91,7 +91,7 @@ set search_path = ''
 as $$
 declare
   v_dominios_instrumento jsonb;
-  v_contagens jsonb := coalesce(p -> 'dominios', '[]'::jsonb);
+  v_contagens jsonb := coalesce(nullif(p -> 'dominios', 'null'::jsonb), '[]'::jsonb);
   v_pontuacao int;
   v_aplicacao_id uuid;
 begin
