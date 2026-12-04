@@ -3,13 +3,13 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../auth/Auth'
 import { Campo, ErroCampo, focar } from '../componentes/Campo'
-import { Estado, Titulo } from '../componentes/Estados'
+import { Carregando, Erro, Estado, Titulo } from '../componentes/Estados'
 import { Icone } from '../componentes/Icone'
 import { useAviso } from '../componentes/Toast'
 import { api } from '../lib/api'
-import type { CodigoInstrumento } from '../lib/contrato'
-import { hoje } from '../lib/datas'
-import { idadeDe, primeiroNome, temFotoAutorizada, useAplicacoes, useConsentimentos, usePacientes } from '../lib/dados'
+import type { Aplicacao, CodigoInstrumento } from '../lib/contrato'
+import { ddmm, hoje } from '../lib/datas'
+import { idadeDe, primeiroNome, temFotoAutorizada, useAplicacaoDominios, useAplicacoes, useAplicacoesTodas, useConsentimentos, usePacientes } from '../lib/dados'
 import { CODIGOS, faixa, INSTRUMENTOS, rotuloOpcao } from '../lib/instrumentos'
 import { ORDEM_APLICACAO, primeiroErro, somaDominios, traduzirErro, validarAplicacao, type CampoAplicacao, type Erros } from '../lib/regras'
 import { estadoEvolucao, rotuloVoltar, Voltar } from './comum'
@@ -18,7 +18,9 @@ const LADO_MAX = 1600
 
 /** Re-encoda a foto num canvas: tira EXIF (GPS, aparelho), corrige a orientação e limita o tamanho. */
 async function reencodar(arquivo: File): Promise<Blob> {
-  const bmp = await createImageBitmap(arquivo, { imageOrientation: 'from-image' })
+  const bmp = await createImageBitmap(arquivo, {
+    imageOrientation: 'from-image',
+  })
   const k = Math.min(1, LADO_MAX / Math.max(bmp.width, bmp.height))
   const c = document.createElement('canvas')
   c.width = Math.round(bmp.width * k)
@@ -32,18 +34,70 @@ async function reencodar(arquivo: File): Promise<Blob> {
 
 const ITEM9 = ['Nenhuma vez', 'Vários dias', 'Mais da metade dos dias', 'Quase todos os dias']
 
+type EstadoAplicar = {
+  pacienteId?: string
+  voltar?: string
+  retificar?: string
+}
+type Base = { a: Aplicacao; dominios: string[] }
+
 export default function Aplicar() {
+  const st = (useLocation().state ?? {}) as EstadoAplicar
+  return st.retificar ? <CarregarRetificacao st={st} id={st.retificar} /> : <Tela st={st} />
+}
+
+/** Aplicação não se edita: corrige-se com outra linha (retifica_id). Abre o formulário preenchido com a atual. */
+function CarregarRetificacao({ st, id }: { st: EstadoAplicar; id: string }) {
+  const ap = useAplicacoesTodas()
+  const dom = useAplicacaoDominios()
+  const falha = ap.error ?? dom.error
+  const a = ap.data?.find((x) => x.id === id)
+  if (falha || ap.isPending || dom.isPending || !a)
+    return (
+      <div className="screen narrow">
+        <Titulo>Retificar aplicação</Titulo>
+        {falha ? (
+          <Erro erro={falha} oque="a aplicação" tentar={() => void Promise.all([ap.refetch(), dom.refetch()])} />
+        ) : ap.isPending || dom.isPending ? (
+          <Carregando linhas={5} />
+        ) : (
+          <p className="lead">Essa aplicação não foi encontrada.</p>
+        )}
+      </div>
+    )
+  const dominios = INSTRUMENTOS[a.instrumento_codigo].dominios.map((_, i) => String(dom.data?.find((d) => d.aplicacao_id === a.id && d.dominio === i)?.contagem ?? ''))
+  return <Tela st={st} base={{ a, dominios }} />
+}
+
+function Tela({ st, base }: { st: EstadoAplicar; base?: Base }) {
   const navigate = useNavigate()
   const avisar = useAviso()
   const qc = useQueryClient()
   const { conta } = useAuth()
-  const st = (useLocation().state ?? {}) as { pacienteId?: string; voltar?: string }
   const voltar = st.voltar ?? '/avaliacoes'
   const pac = usePacientes()
   const apl = useAplicacoes()
   const cons = useConsentimentos()
   const hj = hoje()
-  const [f, setF] = useState({ paciente: st.pacienteId ?? '', codigo: '' as CodigoInstrumento | '', data: hj, pontuacao: '', item9: '', dominios: [] as string[] })
+  const [f, setF] = useState(() =>
+    base
+      ? {
+          paciente: base.a.paciente_id,
+          codigo: base.a.instrumento_codigo as CodigoInstrumento | '',
+          data: base.a.data,
+          pontuacao: String(base.a.pontuacao),
+          item9: base.a.item9 === null ? '' : String(base.a.item9),
+          dominios: base.dominios,
+        }
+      : {
+          paciente: st.pacienteId ?? '',
+          codigo: '' as CodigoInstrumento | '',
+          data: hj,
+          pontuacao: '',
+          item9: '',
+          dominios: [] as string[],
+        },
+  )
   const [foto, setFoto] = useState<{ blob: Blob; url: string } | null>(null)
   const [fotoErro, setFotoErro] = useState('')
   const [erros, setErros] = useState<Erros<CampoAplicacao | 'form'>>({})
@@ -62,7 +116,11 @@ export default function Aplicar() {
 
   const mudar = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => {
     setF((x) => ({ ...x, [k]: v }))
-    setErros((x) => ({ ...x, [k]: undefined, ...(k === 'paciente' || k === 'codigo' ? { instrumento: undefined } : {}) }))
+    setErros((x) => ({
+      ...x,
+      [k]: undefined,
+      ...(k === 'paciente' || k === 'codigo' ? { instrumento: undefined } : {}),
+    }))
   }
 
   async function escolherFoto(e: ChangeEvent<HTMLInputElement>) {
@@ -92,8 +150,19 @@ export default function Aplicar() {
   async function salvar(e: FormEvent) {
     e.preventDefault()
     const ee = validarAplicacao(
-      { paciente: f.paciente, codigo, data: f.data, pontuacao: f.pontuacao, item9: f.item9, dominios: f.dominios },
-      { idade: p ? idadeDe(p, f.data || hj) : null, primeiroNome: primeiro, hoje: hj },
+      {
+        paciente: f.paciente,
+        codigo,
+        data: f.data,
+        pontuacao: f.pontuacao,
+        item9: f.item9,
+        dominios: f.dominios,
+      },
+      {
+        idade: p ? idadeDe(p, f.data || hj) : null,
+        primeiroNome: primeiro,
+        hoje: hj,
+      },
     )
     const pe = primeiroErro(ee, ORDEM_APLICACAO)
     if (pe) {
@@ -101,7 +170,10 @@ export default function Aplicar() {
       focar(pe === 'dominios' ? 'a-dom-0' : 'a-' + pe)
       return
     }
-    if (!conta?.clinicaId) return setErros({ form: 'Sua conta ainda não está ligada a uma clínica. Fale com a administração.' })
+    if (!conta?.clinicaId)
+      return setErros({
+        form: 'Sua conta ainda não está ligada a uma clínica. Fale com a administração.',
+      })
     setSalvando(true)
     let path: string | null = null
     try {
@@ -113,18 +185,22 @@ export default function Aplicar() {
         data: f.data,
         pontuacao,
         item9: codigo === 'PHQ-A' ? Number(f.item9) : null,
-        foto_path: path,
+        // Retificação sem foto nova mantém a da original (se a autorização ainda vale).
+        foto_path: path ?? (fotoBloqueada ? null : (base?.a.foto_path ?? null)),
         dominios: temDominios ? I.dominios.map((_, i) => Number(f.dominios[i])) : null,
+        retifica_id: base?.a.id ?? null,
       })
-      await qc.invalidateQueries({ predicate: (q) => ['aplicacao', 'aplicacao_dominio', 'acompanhamento'].includes(q.queryKey[0] as string) })
-      if (codigo === 'PHQ-A' && Number(f.item9) > 0) {
+      await qc.invalidateQueries({
+        predicate: (q) => ['aplicacao', 'aplicacao_dominio', 'acompanhamento'].includes(q.queryKey[0] as string),
+      })
+      if (codigo === 'PHQ-A' && Number(f.item9) > 0 && !((base?.a.item9 ?? 0) > 0)) {
         navigate('/evolucoes/nova', {
           state: estadoEvolucao(f.paciente, voltar, undefined, 'item9'),
         })
         return
       }
       navigate(voltar)
-      avisar(`${I.nome} de ${primeiro} registrado: ${pontuacao} (${faixa(codigo, pontuacao)}).`)
+      avisar(`${I.nome} de ${primeiro} ${base ? 'retificado' : 'registrado'}: ${pontuacao} (${faixa(codigo, pontuacao)}).`)
     } catch (err) {
       // A foto subiu mas a aplicação não: apaga para não deixar arquivo solto no bucket.
       if (path) api.apagarFoto(path).catch(() => {})
@@ -146,8 +222,10 @@ export default function Aplicar() {
     <div className="screen narrow">
       <Voltar para={voltar} rotulo={rotuloVoltar(voltar, primeiro)} />
       <header>
-        <Titulo>Registrar aplicação</Titulo>
-        <p className="subtitle">Pontuação de um instrumento aplicado ao paciente.</p>
+        <Titulo>{base ? 'Retificar aplicação' : 'Registrar aplicação'}</Titulo>
+        <p className="subtitle">
+          {base ? `A aplicação de ${ddmm(base.a.data)} continua guardada na ficha, marcada como retificada.` : 'Pontuação de um instrumento aplicado ao paciente.'}
+        </p>
       </header>
       <Estado q={[pac, apl]} oque="os pacientes" linhas={5}>
         {() => (
@@ -155,10 +233,17 @@ export default function Aplicar() {
             <div className="field-row">
               <Campo id="a-paciente" rotulo="Paciente" erro={erros.paciente}>
                 {(a) => (
-                  <select {...a} aria-required="true" className="input" value={f.paciente} onChange={(e) => (mudar('paciente', e.target.value), mudar('codigo', ''))}>
+                  <select
+                    {...a}
+                    aria-required="true"
+                    className="input"
+                    disabled={!!base}
+                    value={f.paciente}
+                    onChange={(e) => (mudar('paciente', e.target.value), mudar('codigo', ''))}
+                  >
                     <option value="">Escolha o paciente</option>
-                    {pac.data!
-                      .filter((x) => x.situacao !== 'alta' || x.id === f.paciente)
+                    {pac
+                      .data!.filter((x) => x.situacao !== 'alta' || x.id === f.paciente)
                       .map((x) => (
                         <option key={x.id} value={x.id}>
                           {x.nome}
@@ -169,7 +254,13 @@ export default function Aplicar() {
               </Campo>
               <Campo id="a-instrumento" rotulo="Instrumento" erro={erros.instrumento}>
                 {(a) => (
-                  <select {...a} className="input" value={codigo} onChange={(e) => (mudar('codigo', e.target.value as CodigoInstrumento), mudar('dominios', []), mudar('pontuacao', ''))}>
+                  <select
+                    {...a}
+                    className="input"
+                    disabled={!!base}
+                    value={codigo}
+                    onChange={(e) => (mudar('codigo', e.target.value as CodigoInstrumento), mudar('dominios', []), mudar('pontuacao', ''))}
+                  >
                     {CODIGOS.map((c) => (
                       <option key={c} value={c}>
                         {rotuloOpcao(INSTRUMENTOS[c])}
@@ -187,7 +278,16 @@ export default function Aplicar() {
                 <Campo id="a-pontuacao" rotulo="Pontuação" dica={`De 0 a ${I.maximo}${I.corte !== null ? `. Corte: ${I.corte}` : ''}.`} erro={erros.pontuacao}>
                   {(a) => (
                     <>
-                      <input {...a} aria-required="true" className="input num" type="text" inputMode="numeric" autoComplete="off" value={f.pontuacao} onChange={(e) => mudar('pontuacao', e.target.value.replace(/\D/g, ''))} />
+                      <input
+                        {...a}
+                        aria-required="true"
+                        className="input num"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        value={f.pontuacao}
+                        onChange={(e) => mudar('pontuacao', e.target.value.replace(/\D/g, ''))}
+                      />
                       <p className="hint num hint-forte" aria-live="polite">
                         {total !== null && f.pontuacao !== '' ? `Resultado: ${faixa(codigo, total)} (${total} de ${I.maximo})` : ''}
                       </p>
@@ -231,16 +331,23 @@ export default function Aplicar() {
                 <ErroCampo id="a-dominios-e" erro={erros.dominios} />
               </fieldset>
             )}
-            {fotoBloqueada ? (
-              <p className="note m0">
-                O responsável por {primeiro} não autorizou foto das folhas. Para anexar, registre a autorização na ficha do paciente.
-              </p>
-            ) : (
-            <Campo id="a-foto" rotulo="Foto da folha" opcional dica="Fotografe a folha preenchida ou escolha da galeria. Fica na ficha para comparar com as outras aplicações." erro={fotoErro}>
+            <Campo
+              id="a-foto"
+              rotulo="Foto da folha"
+              opcional
+              dica={
+                fotoBloqueada
+                  ? `Indisponível: o responsável por ${primeiro} não autorizou foto das folhas. Para anexar, registre a autorização na ficha do paciente.`
+                  : base?.a.foto_path
+                    ? 'A foto da aplicação original continua ligada. Escolha outra só se quiser trocar.'
+                    : 'Fotografe a folha preenchida ou escolha da galeria. Fica na ficha para comparar com as outras aplicações.'
+              }
+              erro={fotoErro}
+            >
               {(a) => (
                 <>
-                  <input {...a} className="input photo-file" type="file" accept="image/*" onChange={escolherFoto} />
-                  {foto && (
+                  <input {...a} className="input photo-file" type="file" accept="image/*" disabled={fotoBloqueada} onChange={escolherFoto} />
+                  {foto && !fotoBloqueada && (
                     <div className="photo-prev">
                       <img src={foto.url} alt="Prévia da foto anexada" />
                       <button type="button" className="btn btn-ghost" onClick={tirarFoto}>
@@ -251,7 +358,6 @@ export default function Aplicar() {
                 </>
               )}
             </Campo>
-            )}
             {codigo === 'PHQ-A' && (
               <Campo id="a-item9" rotulo="Item 9: pensamentos de que seria melhor estar morto ou de se machucar" erro={erros.item9}>
                 {(a) => (
@@ -275,7 +381,7 @@ export default function Aplicar() {
               </button>
               <button type="submit" className="btn btn-primary" disabled={salvando}>
                 <Icone nome="check" p />
-                {salvando ? 'Salvando…' : 'Salvar aplicação'}
+                {salvando ? 'Salvando…' : base ? 'Salvar retificação' : 'Salvar aplicação'}
               </button>
             </div>
           </form>

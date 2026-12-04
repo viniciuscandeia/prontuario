@@ -16,6 +16,7 @@ export const useSessoes = (de: string, ate: string) => useQuery({ queryKey: ['se
 export const useSessoesPendentes = () => useQuery({ queryKey: ['sessao', 'pendente'], queryFn: api.sessoesPendentes })
 export const useFrequencia = (desde: string) => useQuery({ queryKey: ['sessao', 'frequencia', desde], queryFn: () => api.frequencia(desde) })
 export const useAplicacoes = () => useQuery({ queryKey: ['aplicacao'], queryFn: api.aplicacoes, select: vigentes })
+export const useAplicacoesTodas = () => useQuery({ queryKey: ['aplicacao'], queryFn: api.aplicacoes })
 export const useAplicacaoDominios = () => useQuery({ queryKey: ['aplicacao_dominio'], queryFn: api.aplicacaoDominios })
 export const useAcompanhamentos = () => useQuery({ queryKey: ['acompanhamento'], queryFn: api.acompanhamentos })
 export const useConvites = () => useQuery({ queryKey: ['convite'], queryFn: api.convites })

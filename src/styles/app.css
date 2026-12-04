@@ -190,6 +190,8 @@ button,input,select,textarea{font:inherit}
 .evo-anterior>*+*{margin-top:4px}
 .evo-anterior summary{cursor:pointer;color:var(--muted);font-size:0.9375rem;min-height:44px;display:flex;align-items:center}
 .evo-anterior[open]>summary{margin-bottom:4px}
+.apl-lista{padding:4px 20px;margin-top:16px}
+.apl-lista>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 .evo-clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .chart{padding:20px;display:flex;flex-direction:column;gap:12px}
 .chart svg{width:100%;height:auto;display:block}
@@ -236,6 +238,8 @@ button,input,select,textarea{font:inherit}
 .label{font-weight:600;font-size:0.9375rem}
 .hint{margin:0;font-size:0.9375rem;color:var(--muted)}
 .input{min-height:48px;padding:12px 16px;border:1px solid var(--ctl);border-radius:8px;background:var(--surface);width:100%}
+.input:disabled{opacity:.55;cursor:not-allowed;background:var(--soft)}
+.input:disabled::file-selector-button{cursor:not-allowed}
 .app [tabindex="-1"]:focus,.app [tabindex="-1"]:focus-visible{outline:none}
 select.input{-webkit-appearance:none;appearance:none;padding-right:44px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 22px) 50%,calc(100% - 16px) 50%;background-size:6px 6px;background-repeat:no-repeat}
 textarea.input{min-height:9rem;max-height:60vh;field-sizing:content;resize:vertical;line-height:1.5}

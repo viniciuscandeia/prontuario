@@ -258,6 +258,7 @@ const apiReal: Api = {
         p_item9: e.item9,
         p_dominios: e.dominios,
         p_foto_path: e.foto_path,
+        p_retifica_id: e.retifica_id ?? null,
       }),
     ),
   async enviarFoto(foto, clinicaId, usuarioId) {

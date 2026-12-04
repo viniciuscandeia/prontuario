@@ -196,7 +196,7 @@ const A = (pid: string, cod: Aplicacao['instrumento_codigo'], pts: number[], dat
   pts.forEach((p, i) =>
     aplicacoes.push({
       id: uuid(), paciente_id: pid, instrumento_codigo: cod, data: rel(datas[i]!), pontuacao: p,
-      item9: cod === 'PHQ-A' ? 0 : null, foto_path: null, criado_em: agoraISO(), ...esc,
+      item9: cod === 'PHQ-A' ? 0 : null, foto_path: null, criado_em: new Date(`${rel(datas[i]!)}T12:00:00-03:00`).toISOString(), ...esc,
     }),
   )
 A('p-rafael', 'SCARED', [41, 39, 37, 34, 31, 29, 27, 25, 22], ['2026-08-12', '2026-08-26', '2026-09-09', '2026-09-23', '2026-10-07', '2026-10-21', '2026-11-04', '2026-11-11', '2026-11-25'])
@@ -402,7 +402,7 @@ export const apiMock: Api = {
       if (e.pontuacao > I.maximo) erro('P0001', `Pontuação acima do máximo do ${I.nome} (${I.maximo}).`)
       if ((e.instrumento_codigo === 'PHQ-A') !== (e.item9 !== null)) erro('23514', 'new row for relation "aplicacao" violates check constraint "ck_aplicacao_item9_phq_a"')
       const id = uuid()
-      aplicacoes.push({ id, paciente_id: e.paciente_id, instrumento_codigo: e.instrumento_codigo, data: e.data, pontuacao: e.dominios ? e.dominios.reduce((a, b) => a + b, 0) : e.pontuacao, item9: e.item9, foto_path: e.foto_path, criado_em: agoraISO(), ...esc })
+      aplicacoes.push({ id, paciente_id: e.paciente_id, instrumento_codigo: e.instrumento_codigo, data: e.data, pontuacao: e.dominios ? e.dominios.reduce((a, b) => a + b, 0) : e.pontuacao, item9: e.item9, foto_path: e.foto_path, retifica_id: e.retifica_id ?? null, criado_em: agoraISO(), ...esc })
       e.dominios?.forEach((contagem, dominio) => dominios.push({ aplicacao_id: id, dominio, contagem, ...esc }))
       return id
     }),

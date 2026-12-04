@@ -18,6 +18,7 @@ import {
   useAcompanhamentos,
   useAplicacaoDominios,
   useAplicacoes,
+  useAplicacoesTodas,
   useConsentimentos,
   useEvolucaoObjetivos,
   useEvolucoes,
@@ -26,7 +27,7 @@ import {
   usePacientes,
   useResponsaveis,
 } from '../lib/dados'
-import { CODIGOS, INSTRUMENTOS, rotuloOpcao } from '../lib/instrumentos'
+import { CODIGOS, faixa, INSTRUMENTOS, rotuloOpcao } from '../lib/instrumentos'
 import { editavel, telefoneExibicao, traduzirErro } from '../lib/regras'
 import { ChipRisco, estadoEvolucao, HUMOR, Retificada, textoAcompanhamento, TIPO } from './comum'
 import { BlocoObjetivos } from './Plano'
@@ -383,6 +384,7 @@ function Instrumentos({ p }: { p: Paciente }) {
                     <Grafico codigo={c} pontos={l} />
                     {INSTRUMENTOS[c].dominios.length > 0 && <Dominios codigo={c} l={l} dom={dom} />}
                     <Fotos l={l} codigo={c} abrir={setVer} />
+                    <ListaAplicacoes l={l} codigo={c} />
                   </div>
                 )
               })}
@@ -447,6 +449,52 @@ function Dominios({ codigo, l, dom }: { codigo: CodigoInstrumento; l: Aplicacao[
 
 const useUrlFoto = (path: string) =>
   useQuery({ queryKey: ['foto', path], queryFn: () => api.urlFoto(path), staleTime: 45_000, gcTime: 60_000, refetchInterval: 50_000 })
+
+/** Aplicações uma a uma, recolhidas: aplicação não se edita nem se apaga, retifica-se. */
+function ListaAplicacoes({ l, codigo }: { l: Aplicacao[]; codigo: CodigoInstrumento }) {
+  const navigate = useNavigate()
+  const I = INSTRUMENTOS[codigo]
+  return (
+    <details className="panel apl-lista">
+      <summary className="h3">Aplicações do {I.nome} ({l.length})</summary>
+      <ul className="list">
+        {[...l].reverse().map((a) => (
+          <li className="list-row" key={a.id}>
+            <div className="min0">
+              <p className="row-title num">
+                {ddmm(a.data)} · {a.pontuacao}/{I.maximo} · {faixa(codigo, a.pontuacao)}
+              </p>
+              <Retificada e={a} />
+              {a.retifica_id && <AplicacaoAnterior id={a.retifica_id} codigo={codigo} />}
+            </div>
+            <button
+              type="button"
+              className="btn btn-text"
+              onClick={() => navigate('/avaliacoes/nova', { state: { pacienteId: a.paciente_id, voltar: `/pacientes/${a.paciente_id}`, retificar: a.id } })}
+            >
+              Retificar<span className="sr-only"> aplicação de {ddmm(a.data)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
+function AplicacaoAnterior({ id, codigo }: { id: string; codigo: CodigoInstrumento }) {
+  const a = useAplicacoesTodas().data?.find((x) => x.id === id)
+  if (!a) return null
+  return (
+    <details className="evo-anterior">
+      <summary>Ver versão anterior (registrada em {ddmm(dataDeInstante(a.criado_em))})</summary>
+      <p className="meta num">
+        {ddmm(a.data)} · {a.pontuacao}/{INSTRUMENTOS[codigo].maximo} · {faixa(codigo, a.pontuacao)}
+        {a.item9 !== null && ` · item 9: ${a.item9}`}
+      </p>
+      {a.retifica_id && <AplicacaoAnterior id={a.retifica_id} codigo={codigo} />}
+    </details>
+  )
+}
 
 function Fotos({ l, codigo, abrir }: { l: Aplicacao[]; codigo: CodigoInstrumento; abrir: (v: { path: string; rotulo: string }) => void }) {
   const com = l.filter((a) => a.foto_path)
