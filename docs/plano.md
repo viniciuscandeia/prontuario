@@ -82,7 +82,7 @@ Tenancy e acesso:
 - O Custom Access Token hook (Free) põe `clinica_id` e `papel` no JWT, lendo `membro`.
 - Política padrão: `clinica_id = jwt.clinica_id AND terapeuta_id = (select auth.uid())`, com `USING` + `WITH CHECK`.
 - Admin gerencia convites e membros. **Não vê pacientes de outras terapeutas** (LGPD, mínimo necessário).
-- **Sem MFA** (decisão do usuário, 2026-12-04): login só com e-mail e senha; senha mínima de 15 caracteres (atlas idn/03 r1).
+- **Sem MFA** (decisão do usuário, 2026-12-04): login só com e-mail e senha; senha mínima de 8 caracteres (decisão do usuário; o atlas idn/03 r1 recomenda 15).
 - Grants explícitos só para `authenticated`. Nada para `anon`.
 - `alter default privileges ... revoke execute on functions from public`.
 - Grant explícito de `execute` nos hooks para `supabase_auth_admin`.
@@ -165,7 +165,7 @@ Bootstrap:
 **B. Sessão front** (worktree, tudo fora de `supabase/`), na ordem:
 1. Confirmar o PKCE no `sessionStorage`.
 2. Scaffold, CI/deploy, CSS, Shell e fontes.
-3. Auth: entrar, cadastro (senha ≥ 15), código, recuperar senha, idle logout de 15 min, limpeza no logout.
+3. Auth: entrar, cadastro (senha ≥ 8), código, recuperar senha, idle logout de 15 min, limpeza no logout.
 4. Telas de dados contra o contrato, com tipos escritos à mão até a sessão A publicar os gerados.
 5. Lacunas do protótipo:
    - editar e pausar paciente;
@@ -192,7 +192,7 @@ Cada tela cobre carregando, vazio, erro e parcial, em WCAG 2.2 AA.
 - E-mail da admin para o bootstrap.
 
 ## Portão antes de dado real
-- **MCP do Supabase removido do `.mcp.json`** (ou trocado por `read_only=true` num projeto de teste). Nenhuma IA consulta tabelas clínicas de produção.
+- **MCP do Supabase removido do `.mcp.json`** (ou trocado por `read_only=true` num projeto de teste). Nenhuma IA consulta tabelas clínicas de produção. Desde 2026-12-04 está com `read_only=true`, o que ainda deixa ler: remover antes de dado real.
 - Regra escrita de uso do painel Supabase: Owners com 2FA na conta Supabase; acesso ao SQL/Table Editor só em incidente, registrado.
 - Procedimento de saída de terapeuta: quem assume os pacientes (transferência por SQL auditado) e guarda do prontuário.
 - Procedimento de recuperação de senha validado (código por e-mail com SMTP próprio).
@@ -217,6 +217,7 @@ Cada tela cobre carregando, vazio, erro e parcial, em WCAG 2.2 AA.
 - XSS: o token fica em `sessionStorage`. Mitigação: CSP por meta tag, nenhum script de terceiros, fontes locais.
 - Timeout de sessão no servidor e checagem de senha vazada só existem no Pro. No Free, ficam no cliente.
 - Free sem backup: Action diário. As fotos ficam pendentes.
+- **O cadastro revela se um e-mail tem convite** (revisão de 2026-12-04, L7): o hook Before User Created só sabe recusar, então e-mail sem convite recebe erro e e-mail convidado recebe sucesso. Dá para descobrir quem foi convidado tentando cadastrar. Sem servidor próprio não há conserto; o rate limit do Auth limita a varredura.
 
 ## Ainda a investigar (não bloqueia o início)
 - Prazo de guarda do prontuário psicológico (CFP) e regra de descarte. Afeta `situacao='alta'` e a retenção.

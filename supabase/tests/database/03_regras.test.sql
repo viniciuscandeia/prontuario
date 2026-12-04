@@ -137,10 +137,10 @@ select results_eq($$select a.pontuacao::int, count(d.*)::int from public.aplicac
                     where a.instrumento_codigo = 'SOCIALLY_SAVVY' group by a.pontuacao$$,
   $$values (110, 7)$$, 'Socially Savvy: pontuação = soma dos 7 domínios gravados');
 select throws_ok($$select public.registrar_aplicacao(p_paciente_id => '9a000000-0000-4000-8000-000000000001', p_instrumento_codigo => 'SCARED', p_data => '2030-01-07', p_pontuacao => 10::smallint,
-                     p_foto_path => 'c1000000-0000-4000-8000-000000000001/a1000000-0000-4000-8000-000000000001/f.jpg')$$,
+                     p_foto_path => 'c1000000-0000-4000-8000-000000000001/a1000000-0000-4000-8000-000000000001/9a000000-0000-4000-8000-000000000001/f.jpg')$$,
   'P0001', 'Sem consentimento do responsável para registrar foto.', 'foto sem consentimento registro_foto rejeitada');
 select lives_ok($$select public.registrar_aplicacao(p_paciente_id => '9a000000-0000-4000-8000-000000000002', p_instrumento_codigo => 'SCARED', p_data => '2030-01-07', p_pontuacao => 10::smallint,
-                     p_foto_path => 'c1000000-0000-4000-8000-000000000001/a1000000-0000-4000-8000-000000000001/f.jpg')$$,
+                     p_foto_path => 'c1000000-0000-4000-8000-000000000001/a1000000-0000-4000-8000-000000000001/9a000000-0000-4000-8000-000000000002/f.jpg')$$,
   'foto com consentimento registro_foto aceita');
 select throws_ok($$select public.registrar_aplicacao(p_paciente_id => '9a000000-0000-4000-8000-000000000002', p_instrumento_codigo => 'SCARED', p_data => '2030-01-07', p_pontuacao => 10::smallint,
                      p_foto_path => 'outra/pasta/f.jpg')$$,
@@ -158,9 +158,9 @@ select results_eq($$select c.finalidade from public.paciente p join public.respo
   $$values ('registro_foto'), ('tratamento')$$, 'criar_paciente grava responsável principal + consentimentos');
 
 -- ---------------------------------------------------------------- storage
-select lives_ok($$insert into storage.objects (bucket_id, name) values ('aplicacao-foto', 'c1000000-0000-4000-8000-000000000001/a1000000-0000-4000-8000-000000000001/f.jpg')$$,
-  'upload na própria pasta');
-select throws_ok($$insert into storage.objects (bucket_id, name) values ('aplicacao-foto', 'c1000000-0000-4000-8000-000000000001/b1000000-0000-4000-8000-000000000001/f.jpg')$$,
+select lives_ok($$insert into storage.objects (bucket_id, name) values ('aplicacao-foto', 'c1000000-0000-4000-8000-000000000001/a1000000-0000-4000-8000-000000000001/9a000000-0000-4000-8000-000000000002/g.jpg')$$,
+  'upload na própria pasta, paciente com consentimento de foto');
+select throws_ok($$insert into storage.objects (bucket_id, name) values ('aplicacao-foto', 'c1000000-0000-4000-8000-000000000001/b1000000-0000-4000-8000-000000000001/9a000000-0000-4000-8000-000000000002/f.jpg')$$,
   '42501', null, 'upload na pasta de outra terapeuta rejeitado');
 
 -- ------------------------------------------------------------- auditoria

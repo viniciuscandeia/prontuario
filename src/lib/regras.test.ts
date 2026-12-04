@@ -141,6 +141,9 @@ describe('frequência em queda', () => {
   it('queda de 15 pontos ou mais alerta', () => {
     expect(frequenciaEmQueda(semanas([100, 100, 100, 100, 100, 50, 100, 90]), HOJE)).toMatchObject({ antes: 100, depois: 85 })
   })
+  it('compara médias exatas, não arredondadas (−14,01 não alerta)', () => {
+    expect(frequenciaEmQueda(semanas([80.5, 80.5, 80.5, 80.5, 66.49, 66.49, 66.49, 66.49]), HOJE)).toBeNull()
+  })
   it('queda de 14 não alerta', () => {
     expect(frequenciaEmQueda(semanas([100, 100, 100, 100, 86, 86, 86, 86]), HOJE)).toBeNull()
   })

@@ -58,21 +58,31 @@ Prontuário é registro clínico: **não se apaga e não se reescreve em silênc
 
 | tabela | select | insert | update | delete |
 |---|---|---|---|---|
-| paciente, responsavel, objetivo, sessao, acompanhamento | ✔ | ✔ | ✔ | — |
+| paciente, responsavel, objetivo, sessao, acompanhamento | ✔ | por coluna | por coluna | — |
 | evolucao | ✔ | ✔ | só nas 24 h após `criado_em` (política) | — |
 | evolucao_objetivo | ✔ | ✔ | — | só nas 24 h da evolução |
 | aplicacao, aplicacao_dominio | ✔ | via RPC | — | — |
-| consentimento | ✔ | ✔ | só coluna `revogado_em` (grant por coluna) | — |
+| consentimento | ✔ | por coluna (sem `concedido_em`) | só `revogado_em`, uma vez (trigger) | — |
 | rascunho_evolucao | ✔ | ✔ | ✔ | ✔ |
 | convite (admin) | ✔ | ✔ | — | ✔ |
 | membro | ✔ | — | ver seção | — |
 | clinica, instrumento, views | ✔ | — | — | — |
 
 Implementação: evolução tem grant de insert/update por coluna (sem `criado_em`, senão daria para renovar a janela);
-`evolucao_objetivo` delete checado por trigger (P0001), porque a política não pode ter subconsulta.
+`evolucao_objetivo` insert e delete checados por trigger (P0001), porque a política não pode ter subconsulta:
+objetivo do mesmo paciente da evolução, e só nas 24 h da evolução.
+
+Grants por coluna (migration `correcoes_revisao`): colunas de sistema ficam fora do insert e do update
+(`clinica_id`, `terapeuta_id`, `criado_em`, `atualizado_em`, `alcancado_em`, `periodo`, `fuso`, `concedido_em`).
+`id` pode ser enviado no insert. `sessao.fuso` tem check `= 'America/Sao_Paulo'`.
+
+Consentimento: revogar é definitivo; o trigger grava `now()` em `revogado_em` (ignora o valor enviado) e
+recusa mudar uma revogação (P0001). Autorizar de novo = nova linha.
 
 Erro de evolução após 24 h ou de aplicação: **retificação** = nova linha com `retifica_id` apontando a original;
-a UI mostra a mais recente e marca "retificada em dd/mm".
+a UI mostra a mais recente e marca "retificada em dd/mm". Cada linha é retificada no máximo uma vez
+(índices únicos parciais `uq_evolucao_retifica`, `uq_aplicacao_retifica`: 23505), e a FK de `retifica_id`
+inclui `paciente_id` (e, na aplicação, `instrumento_codigo`): retificação é sempre do mesmo paciente.
 
 ## Tabelas
 
@@ -271,7 +281,7 @@ instrumento_codigo text not null fk instrumento
 data         date not null default hoje_sp
 pontuacao    smallint not null ck >= 0          -- trigger valida <= instrumento.maximo
 item9        smallint null ck between 0 and 3   -- ck: obrigatório se PHQ-A, nulo caso contrário (23514)
-foto_path    text null                          -- chave no bucket; ck: começa com '{clinica_id}/{terapeuta_id}/' (23514)
+foto_path    text null                          -- chave no bucket; ck: começa com '{clinica_id}/{terapeuta_id}/{paciente_id}/' (23514)
 retifica_id  uuid null fk composta de escopo → aplicacao on delete restrict
 criado_em
 ix (paciente_id, instrumento_codigo, data)
@@ -384,9 +394,13 @@ registrar_aplicacao(
 
 ## Storage
 - Bucket `aplicacao-foto`: privado, 5 MB, `image/jpeg, image/png, image/webp`.
-- Caminho: `{clinica_id}/{terapeuta_id}/{uuid}.jpg` (sem nome de paciente).
+- Caminho: `{clinica_id}/{terapeuta_id}/{paciente_id}/{uuid}.jpg` (ids, sem nome de paciente).
+  `aplicacao.ck_aplicacao_foto_path` exige a pasta do próprio paciente da linha.
 - Políticas em `storage.objects`: `bucket_id = 'aplicacao-foto'` e
   `(storage.foldername(name))[1] = jwt.clinica_id` e `[2] = auth.uid()::text`.
+  - insert: também exige consentimento `registro_foto` ativo do paciente `[3]` (recusa = 403 do Storage).
+  - update: nenhuma política (foto não se sobrescreve).
+  - delete: só arquivo que nenhuma aplicação usa (limpeza de upload cuja aplicação falhou).
 - Front: re-encode no canvas (lado maior 1600 px, JPEG 0,8; remove EXIF) antes do upload; exibe via `createSignedUrl(path, 60)`.
 
 ## Códigos de erro que o front trata

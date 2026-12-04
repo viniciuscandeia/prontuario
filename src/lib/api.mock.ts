@@ -8,6 +8,7 @@ import type {
   AplicacaoDominio,
   Consentimento,
   Convite,
+  Membro,
   Evolucao,
   FrequenciaSemanal,
   Objetivo,
@@ -223,6 +224,11 @@ const consentimentos: Consentimento[] = [
 const convites: Convite[] = [
   { id: uuid(), clinica_id: CLINICA, email: 'beatriz.lima@exemplo.com', papel: 'terapeuta', expira_em: new Date(Date.now() + 5 * 864e5).toISOString(), usado_em: null, criado_por: EU, criado_em: agoraISO() },
 ]
+const membros: Membro[] = [
+  { clinica_id: CLINICA, usuario_id: EU, papel: 'admin', nome_exibicao: 'Ana Moreira', registro_crp: '06/123456', ativo: true, criado_em: agoraISO(), atualizado_em: agoraISO() },
+  { clinica_id: CLINICA, usuario_id: uuid(), papel: 'terapeuta', nome_exibicao: 'Carla Dias', registro_crp: null, ativo: true, criado_em: agoraISO(), atualizado_em: agoraISO() },
+  { clinica_id: CLINICA, usuario_id: uuid(), papel: 'terapeuta', nome_exibicao: 'Júlio Prado', registro_crp: null, ativo: false, criado_em: agoraISO(), atualizado_em: agoraISO() },
+]
 const rascunhos = new Map<string, RascunhoEvolucao>()
 const fotos = new Map<string, string>()
 
@@ -406,9 +412,11 @@ export const apiMock: Api = {
       e.dominios?.forEach((contagem, dominio) => dominios.push({ aplicacao_id: id, dominio, contagem, ...esc }))
       return id
     }),
-  enviarFoto: async (foto, clinicaId, usuarioId) => {
+  enviarFoto: async (foto, clinicaId, usuarioId, pacienteId) => {
     await espera()
-    const path = `${clinicaId}/${usuarioId}/${uuid()}.jpg`
+    if (!consentimentos.some((c) => c.paciente_id === pacienteId && c.finalidade === 'registro_foto' && !c.revogado_em))
+      erro('403', 'new row violates row-level security policy')
+    const path = `${clinicaId}/${usuarioId}/${pacienteId}/${uuid()}.jpg`
     fotos.set(path, URL.createObjectURL(foto))
     return path
   },
@@ -424,5 +432,17 @@ export const apiMock: Api = {
     }),
   autorizarFoto: (pid, responsavel_id, canal, versao_texto) =>
     q('autorizarFoto', () => void consentimentos.push({ ...C(pid, 'registro_foto'), responsavel_id, canal, versao_texto })),
+  revogarConsentimento: (id) =>
+    q('revogarConsentimento', () => {
+      const c = consentimentos.find((x) => x.id === id)
+      if (!c || c.revogado_em) erro('P0001', 'Essa autorização já tinha sido revogada.')
+      c.revogado_em = agoraISO()
+    }),
+  membros: () => q('membros', () => [...membros].sort((a, b) => a.nome_exibicao.localeCompare(b.nome_exibicao))),
+  atualizarMembro: (usuarioId, e) =>
+    q('atualizarMembro', () => {
+      if (usuarioId === EU) erro('P0001', 'Você não pode alterar o próprio papel ou situação.')
+      Object.assign(membros.find((m) => m.usuario_id === usuarioId)!, e, { atualizado_em: agoraISO() })
+    }),
   apagarConvite: (id) => q('apagarConvite', () => void convites.splice(convites.findIndex((c) => c.id === id), 1)),
 }

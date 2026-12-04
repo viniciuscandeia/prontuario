@@ -1,9 +1,10 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
+  # O deploy chama este workflow antes de publicar (push na main passa por lá).
+  workflow_call:
 
 permissions:
   contents: read
@@ -25,3 +26,17 @@ jobs:
         env:
           VITE_SUPABASE_URL: https://ftiwznblfmwmjdugvmea.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_bDMzlFZfXL0WfduMvlSyxg_8S9noPcl
+
+  # A RLS é a única proteção do lado do servidor: regressão nela não pode ir ao ar.
+  banco:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # CLI v3 mudou padrões para projetos hospedados; a v2 fica fixada de propósito.
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.122.1
+      # Postgres, Auth (hooks, auth.users) e Storage (bucket e políticas); o resto não é preciso.
+      - run: supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,mailpit,postgres-meta,supavisor
+      - run: supabase test db

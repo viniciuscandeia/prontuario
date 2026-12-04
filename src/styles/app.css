@@ -151,6 +151,8 @@ button,input,select,textarea{font:inherit}
 .side{display:flex;flex-direction:column;gap:32px}
 .list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .list-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.row-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.row-actions .input{width:auto}
 .list-row:first-child{border-top:0;padding-top:0}
 .list-row:last-child{padding-bottom:0}
 .row-title{margin:0;font-weight:600;font-size:1.0625rem}

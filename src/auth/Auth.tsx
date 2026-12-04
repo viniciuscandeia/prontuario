@@ -20,10 +20,10 @@ export function useAuth() {
   return a
 }
 
-/** Apaga tudo do app nos dois storages, sem tocar em chaves de outros sites da mesma origem. */
+/** Apaga as chaves do app (sessão incluída) nos dois storages, sem tocar em chaves de outros apps. */
 export function limparStorage() {
   for (const s of [sessionStorage, localStorage])
-    for (const k of Object.keys(s)) if (k.startsWith('sb-') || k.startsWith('prontuario:')) s.removeItem(k)
+    for (const k of Object.keys(s)) if (k.startsWith(api.storageKey) || k.startsWith('prontuario:')) s.removeItem(k)
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -31,6 +31,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
   const [conta, setConta] = useState<Conta | null>(null)
   const [carregando, setCarregando] = useState(true)
+  // undefined = ainda não se sabe quem está na aba (primeira leitura).
+  const usuarioAnterior = useRef<string | null | undefined>(undefined)
 
   const recarregar = useCallback(
     () =>
@@ -38,11 +40,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .conta()
         .catch(() => null)
         .then((c) => {
+          const antes = usuarioAnterior.current
+          const agora = c?.usuarioId ?? null
+          // Saiu alguém (inclusive saída forçada, como token revogado): dados dele não ficam na aba.
+          // Nunca na primeira leitura nem de ninguém para alguém, senão o reload derrubaria a sessão.
+          if (antes && antes !== agora) {
+            qc.clear()
+            if (agora === null) limparStorage()
+            else for (const k of Object.keys(sessionStorage)) if (k.startsWith('prontuario:')) sessionStorage.removeItem(k)
+          }
+          usuarioAnterior.current = agora
           setConta(c)
           setCarregando(false)
           return c
         }),
-    [],
+    [qc],
   )
 
   const sair = useCallback(

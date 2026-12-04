@@ -134,9 +134,6 @@ export function NovaSenha() {
         <button type="submit" className="btn btn-primary btn-block" disabled={ocupado}>
           {ocupado ? 'Salvando…' : 'Salvar senha'}
         </button>
-        <Link className="btn btn-text self-start" to="/">
-          Agora não
-        </Link>
       </form>
     </LayoutEntrada>
   )

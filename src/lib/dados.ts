@@ -20,6 +20,7 @@ export const useAplicacoesTodas = () => useQuery({ queryKey: ['aplicacao'], quer
 export const useAplicacaoDominios = () => useQuery({ queryKey: ['aplicacao_dominio'], queryFn: api.aplicacaoDominios })
 export const useAcompanhamentos = () => useQuery({ queryKey: ['acompanhamento'], queryFn: api.acompanhamentos })
 export const useConvites = () => useQuery({ queryKey: ['convite'], queryFn: api.convites })
+export const useMembros = () => useQuery({ queryKey: ['membro'], queryFn: api.membros })
 export const useConsentimentos = () => useQuery({ queryKey: ['consentimento'], queryFn: api.consentimentos })
 /** Autorização ativa do responsável para fotografar as folhas dos instrumentos. */
 export const temFotoAutorizada = (l: { paciente_id: string; finalidade: string; revogado_em: string | null }[] | undefined, pid: string) =>

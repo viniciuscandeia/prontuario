@@ -57,10 +57,10 @@ isOneToOne: false
       referencedColumns: ["clinica_id","terapeuta_id","id"]
     },{
       foreignKeyName: "fk_aplicacao_retifica"
-      columns: ["clinica_id","terapeuta_id","retifica_id"]
+      columns: ["clinica_id","terapeuta_id","paciente_id","instrumento_codigo","retifica_id"]
 isOneToOne: false
       referencedRelation: "aplicacao"
-      referencedColumns: ["clinica_id","terapeuta_id","id"]
+      referencedColumns: ["clinica_id","terapeuta_id","paciente_id","instrumento_codigo","id"]
     }
                   ]
                 },"aplicacao_dominio": {
@@ -163,10 +163,10 @@ isOneToOne: false
       referencedColumns: ["clinica_id","terapeuta_id","id"]
     },{
       foreignKeyName: "fk_evolucao_retifica"
-      columns: ["clinica_id","terapeuta_id","retifica_id"]
+      columns: ["clinica_id","terapeuta_id","paciente_id","retifica_id"]
 isOneToOne: false
       referencedRelation: "evolucao"
-      referencedColumns: ["clinica_id","terapeuta_id","id"]
+      referencedColumns: ["clinica_id","terapeuta_id","paciente_id","id"]
     },{
       foreignKeyName: "fk_evolucao_sessao"
       columns: ["clinica_id","terapeuta_id","paciente_id","sessao_id"]

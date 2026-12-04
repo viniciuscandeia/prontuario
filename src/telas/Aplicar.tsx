@@ -113,7 +113,7 @@ function Tela({ st, base }: { st: EstadoAplicar; base?: Base }) {
   const I = INSTRUMENTOS[codigo]
   const p = pac.data?.find((x) => x.id === f.paciente)
   const primeiro = p ? primeiroNome(p.nome) : ''
-  // Sem leitura dos consentimentos, deixa enviar: o banco recusa (P0001) e a foto é apagada.
+  // Sem leitura dos consentimentos, deixa enviar: o Storage recusa o upload sem autorização.
   const fotoBloqueada = !!f.paciente && cons.isSuccess && !temFotoAutorizada(cons.data, f.paciente)
 
   const mudar = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => {
@@ -179,7 +179,13 @@ function Tela({ st, base }: { st: EstadoAplicar; base?: Base }) {
     setSalvando(true)
     let path: string | null = null
     try {
-      if (foto && !fotoBloqueada) path = await api.enviarFoto(foto.blob, conta.clinicaId, conta.usuarioId)
+      if (foto && !fotoBloqueada)
+        path = await api.enviarFoto(foto.blob, conta.clinicaId, conta.usuarioId, f.paciente).catch((e: unknown) => {
+          // Recusa do Storage (RLS) não traz código do Postgres: quase sempre é falta de autorização de foto.
+          throw /row-level security|403/i.test(String((e as { message?: string; statusCode?: string })?.message) + (e as { statusCode?: string })?.statusCode)
+            ? { code: 'P0001', message: 'Sem autorização do responsável para foto. Registre a autorização na ficha ou salve sem foto.' }
+            : e
+        })
       const pontuacao = total ?? 0
       await api.registrarAplicacao({
         paciente_id: f.paciente,

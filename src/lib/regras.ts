@@ -186,7 +186,7 @@ export interface Queda {
 
 const media = (v: (number | null)[]) => {
   const n = v.filter((x): x is number => x !== null)
-  return n.length ? Math.round(n.reduce((a, b) => a + b, 0) / n.length) : null
+  return n.length ? n.reduce((a, b) => a + b, 0) / n.length : null
 }
 
 /**
@@ -199,8 +199,9 @@ export function frequenciaEmQueda(semanas: Pick<FrequenciaSemanal, 'semana' | 'p
   const serie = [8, 7, 6, 5, 4, 3, 2, 1].map((k) => porSemana.get(somarDias(seg, -7 * k)) ?? null)
   const antes = media(serie.slice(0, 4))
   const depois = media(serie.slice(4))
+  // Compara as médias exatas; arredonda só para mostrar (80,5 → 66,49 é −14,01, não −15).
   if (antes === null || depois === null || depois - antes > -15) return null
-  return { antes, depois, serie }
+  return { antes: Math.round(antes), depois: Math.round(depois), serie }
 }
 
 /** Dias desde a última evolução; sem nenhuma, desde o início do acompanhamento. */
@@ -277,6 +278,7 @@ export function traduzirErro(e: unknown): ErroTraduzido {
     case 'P0001':
       return { mensagem: msg || 'Não foi possível salvar. Revise os dados.' }
     case '23505':
+      if (msg.includes('retifica')) return { mensagem: 'Esse registro já foi retificado. Volte à ficha e corrija a versão mais recente.' }
       return { mensagem: 'Já existe um registro igual. Confira a lista antes de repetir.' }
     case ERRO_PRAZO:
       return { mensagem: 'Passaram 24 h desde o registro e a evolução não pode mais ser editada. Volte à ficha e use “Retificar”.' }

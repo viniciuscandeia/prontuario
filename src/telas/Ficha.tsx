@@ -13,7 +13,6 @@ import {
   idadeDe,
   primeiroNome,
   principal,
-  temFotoAutorizada,
   useAcao,
   useAcompanhamentos,
   useAplicacaoDominios,
@@ -665,6 +664,49 @@ function Acompanhamentos({ p }: { p: Paciente }) {
   )
 }
 
+/** Revogar é definitivo (o banco não desfaz): confirma num diálogo em vez de toast com desfazer. */
+function FotoRevogavel({ p, consentimentoId }: { p: Paciente; consentimentoId: string }) {
+  const avisar = useAviso()
+  const ref = useRef<HTMLDialogElement>(null)
+  const revogar = useAcao(api.revogarConsentimento, ['consentimento'])
+  const [erro, setErro] = useState('')
+  const confirmar = () =>
+    revogar.mutate([consentimentoId], {
+      onSuccess: () => (ref.current?.close(), avisar(`Autorização de foto de ${primeiroNome(p.nome)} revogada.`)),
+      onError: (err) => setErro(traduzirErro(err).mensagem),
+    })
+  return (
+    <>
+      <p className="resp-line meta">
+        Foto das folhas: autorizada pelo responsável.{' '}
+        <button type="button" className="btn btn-text" onClick={() => (setErro(''), ref.current?.showModal())}>
+          Revogar autorização
+        </button>
+      </p>
+      <dialog ref={ref} className="dlg" aria-labelledby="rv-t" aria-describedby="rv-d">
+        <div className="form">
+          <h2 className="h2" id="rv-t">
+            Revogar autorização de foto?
+          </h2>
+          <p id="rv-d" className="m0">
+            Novas fotos das folhas de {primeiroNome(p.nome)} ficam bloqueadas. As fotos já ligadas a aplicações continuam no prontuário. A revogação não se desfaz:
+            para voltar a fotografar, registre uma nova autorização do responsável.
+          </p>
+          <ErroCampo id="rv-e" erro={erro} />
+          <div className="form-foot">
+            <button type="button" className="btn btn-ghost" onClick={() => ref.current?.close()}>
+              Cancelar
+            </button>
+            <button type="button" className="btn btn-primary" disabled={revogar.isPending} onClick={confirmar}>
+              {revogar.isPending ? 'Revogando…' : 'Revogar'}
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </>
+  )
+}
+
 /** Autorização do responsável para fotografar as folhas (consentimento 'registro_foto'). */
 function FotoAutorizada({ p, responsavelId }: { p: Paciente; responsavelId?: string }) {
   const avisar = useAviso()
@@ -674,7 +716,8 @@ function FotoAutorizada({ p, responsavelId }: { p: Paciente; responsavelId?: str
   const [canal, setCanal] = useState<CanalConsentimento>('presencial_assinado')
   const [erro, setErro] = useState('')
   if (!cons.isSuccess) return null
-  if (temFotoAutorizada(cons.data, p.id)) return <p className="resp-line meta">Foto das folhas: autorizada pelo responsável.</p>
+  const ativa = cons.data.find((c) => c.paciente_id === p.id && c.finalidade === 'registro_foto' && !c.revogado_em)
+  if (ativa) return <FotoRevogavel p={p} consentimentoId={ativa.id} />
   if (!abrindo)
     return (
       <p className="resp-line meta">

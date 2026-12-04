@@ -141,7 +141,7 @@ export function ConfirmarCadastro() {
           </Campo>
         )}
         {!confirmado && (
-          <Campo id="cc-codigo" rotulo="Código de confirmação" dica="Vale por alguns minutos. Pode colar." erro={erros.codigo}>
+          <Campo id="cc-codigo" rotulo="Código de confirmação" dica="Use o código do e-mail mais recente. Pode colar." erro={erros.codigo}>
             {(a) => <CampoCodigo a={a} valor={codigo} mudar={setCodigo} />}
           </Campo>
         )}

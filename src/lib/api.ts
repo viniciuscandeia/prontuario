@@ -7,6 +7,7 @@ import type {
   Aplicacao,
   AplicacaoDominio,
   Convite,
+  Membro,
   CriarPacienteEntrada,
   DataISO,
   Evolucao,
@@ -96,7 +97,8 @@ export interface Api {
   agendarSessoes(e: AgendarSessaoEntrada, semanas: number): Promise<Uuid[]>
   atualizarSessao(id: Uuid, status: StatusSessao): Promise<void>
   registrarAplicacao(e: RegistrarAplicacaoEntrada): Promise<Uuid>
-  enviarFoto(foto: Blob, clinicaId: Uuid, usuarioId: Uuid): Promise<string>
+  /** Caminho {clinica}/{terapeuta}/{paciente}/{uuid}.jpg; o Storage recusa sem consentimento 'registro_foto' ativo. */
+  enviarFoto(foto: Blob, clinicaId: Uuid, usuarioId: Uuid, pacienteId: Uuid): Promise<string>
   urlFoto(path: string): Promise<string>
   apagarFoto(path: string): Promise<void>
   criarAcompanhamento(e: NovoAcompanhamento): Promise<void>
@@ -105,6 +107,11 @@ export interface Api {
   apagarConvite(id: Uuid): Promise<void>
   /** Consentimento 'registro_foto' para paciente já cadastrado, dado pelo responsável principal. */
   autorizarFoto(pacienteId: Uuid, responsavelId: Uuid, canal: Consentimento['canal'], versao: string): Promise<void>
+  /** Definitivo: o banco grava a hora do servidor e não deixa desfazer. Autorizar de novo = autorizarFoto. */
+  revogarConsentimento(id: Uuid): Promise<void>
+  membros(): Promise<Membro[]>
+  /** Só a administração, e nunca na própria linha (trigger no banco). */
+  atualizarMembro(usuarioId: Uuid, e: { ativo?: boolean; papel?: Papel }): Promise<void>
 }
 
 // ---------------- implementação real ----------------
@@ -275,8 +282,8 @@ const apiReal: Api = {
         p_retifica_id: omitir(e.retifica_id ?? null),
       }),
     ),
-  async enviarFoto(foto, clinicaId, usuarioId) {
-    const path = `${clinicaId}/${usuarioId}/${crypto.randomUUID()}.jpg`
+  async enviarFoto(foto, clinicaId, usuarioId, pacienteId) {
+    const path = `${clinicaId}/${usuarioId}/${pacienteId}/${crypto.randomUUID()}.jpg`
     ok(await db.storage.from(BUCKET_FOTO).upload(path, foto, { contentType: 'image/jpeg', upsert: false }))
     return path
   },
@@ -291,6 +298,12 @@ const apiReal: Api = {
   apagarConvite: async (id) => void ok(await db.from('convite').delete().eq('id', id)),
   autorizarFoto: async (paciente_id, responsavel_id, canal, versao_texto) =>
     void ok(await db.from('consentimento').insert({ paciente_id, responsavel_id, finalidade: 'registro_foto', canal, versao_texto })),
+  async revogarConsentimento(id) {
+    const l = ok<unknown[]>(await db.from('consentimento').update({ revogado_em: new Date().toISOString() }).eq('id', id).is('revogado_em', null).select('id'))
+    if (!l.length) throw { code: 'P0001', message: 'Essa autorização já tinha sido revogada.' }
+  },
+  membros: async () => ok(await db.from('membro').select('*').order('nome_exibicao')),
+  atualizarMembro: async (usuario_id, e) => void ok(await db.from('membro').update(e).eq('usuario_id', usuario_id)),
 }
 
 export const api: Api = import.meta.env.VITE_MOCK === '1' ? (await import('./api.mock')).apiMock : apiReal
