@@ -1,6 +1,7 @@
-import { Suspense, useEffect } from 'react'
+import { Suspense, useEffect, useLayoutEffect } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../auth/Auth'
+import { precarregarTelas } from '../telas/carregar'
 import { Carregando } from './Estados'
 import { Icone, type NomeIcone } from './Icone'
 import { BotaoTema } from './Tema'
@@ -44,9 +45,15 @@ export function Shell() {
   const admin = conta?.papel === 'admin'
   const nome = conta?.nome ?? ''
 
-  useEffect(() => {
+  // Antes de pintar: a tela nova não aparece por um quadro na rolagem da anterior.
+  useLayoutEffect(() => {
     window.scrollTo(0, 0)
   }, [loc.pathname])
+
+  useEffect(() => {
+    const t = setTimeout(precarregarTelas, 1500)
+    return () => clearTimeout(t)
+  }, [])
 
   const avisar = useAviso()
   useEffect(() => {

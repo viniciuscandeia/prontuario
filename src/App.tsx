@@ -7,20 +7,21 @@ import { NovaSenha, Recuperar } from './auth/Recuperar'
 import { Shell } from './componentes/Shell'
 import { TemaProvider } from './componentes/Tema'
 import { ToastProvider } from './componentes/Toast'
+import { telas } from './telas/carregar'
 
 // Code split por rota.
-const Painel = lazy(() => import('./telas/Painel'))
-const Pacientes = lazy(() => import('./telas/Pacientes'))
-const Ficha = lazy(() => import('./telas/Ficha'))
-const FormPaciente = lazy(() => import('./telas/FormPaciente'))
-const Evolucoes = lazy(() => import('./telas/Evolucoes'))
-const RegistrarEvolucao = lazy(() => import('./telas/RegistrarEvolucao'))
-const Agenda = lazy(() => import('./telas/Agenda'))
-const Agendar = lazy(() => import('./telas/Agendar'))
-const Avaliacoes = lazy(() => import('./telas/Avaliacoes'))
-const Aplicar = lazy(() => import('./telas/Aplicar'))
-const Plano = lazy(() => import('./telas/Plano'))
-const Convidar = lazy(() => import('./telas/Convidar'))
+const Painel = lazy(telas.Painel)
+const Pacientes = lazy(telas.Pacientes)
+const Ficha = lazy(telas.Ficha)
+const FormPaciente = lazy(telas.FormPaciente)
+const Evolucoes = lazy(telas.Evolucoes)
+const RegistrarEvolucao = lazy(telas.RegistrarEvolucao)
+const Agenda = lazy(telas.Agenda)
+const Agendar = lazy(telas.Agendar)
+const Avaliacoes = lazy(telas.Avaliacoes)
+const Aplicar = lazy(telas.Aplicar)
+const Plano = lazy(telas.Plano)
+const Convidar = lazy(telas.Convidar)
 
 export function App() {
   return (
