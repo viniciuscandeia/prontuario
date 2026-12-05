@@ -387,6 +387,8 @@ section.mobile-only{flex-direction:column}
 .app .tl-name{font-size:1.0625rem;text-align:left}
 .app .cell-link{padding:0;min-height:44px;text-align:left;color:var(--text);text-decoration-color:color-mix(in oklab,currentColor 45%,transparent)}
 
+/* Safari pinta as barras do topo e do fim com o fundo do html: igual ao --bg de cada tema. */
+:root{background:oklch(0.975 0.004 195)}
 :root:has(.app.t-dark){background:oklch(0.19 0.010 200);color-scheme:dark}
 .app .input::placeholder{color:var(--muted);opacity:1}
 .app .tab.is-active,.app .nav-item.is-active{font-weight:700}
