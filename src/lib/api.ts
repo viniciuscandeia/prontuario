@@ -149,7 +149,8 @@ const apiReal: Api = {
       return {
         usuarioId: s.user.id,
         email: s.user.email ?? '',
-        nome: String(s.user.user_metadata?.nome ?? s.user.email ?? ''),
+        // sem nome no cadastro: parte antes do @ (como membro.nome_exibicao), nunca o e-mail inteiro
+        nome: String(s.user.user_metadata?.nome || (s.user.email ?? '').split('@')[0]),
         papel: (c.papel as Papel | undefined) ?? null,
         clinicaId: (c.clinica_id as string | undefined) ?? null,
       }
