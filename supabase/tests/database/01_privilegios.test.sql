@@ -52,6 +52,8 @@ select ok(not has_column_privilege('authenticated', 'public.membro', 'clinica_id
   'grants de coluna em membro/convite');
 select ok(has_function_privilege('authenticated', 'public.criar_paciente(text, date, text, text, text, text, text, text, text, boolean)', 'execute')
       and has_function_privilege('authenticated', 'public.agendar_sessoes(uuid, date, time, smallint, text, text, smallint, text)', 'execute')
+      and has_function_privilege('authenticated', 'public.apagar_paciente(uuid)', 'execute')
+      and not has_function_privilege('anon', 'public.apagar_paciente(uuid)', 'execute')
       and has_function_privilege('authenticated', 'public.registrar_aplicacao(uuid, text, date, smallint, smallint, smallint[], text, uuid)', 'execute'),
   'authenticated executa RPCs');
 

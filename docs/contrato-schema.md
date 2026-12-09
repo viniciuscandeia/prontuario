@@ -392,6 +392,12 @@ registrar_aplicacao(
 --   para o paciente; senão P0001 "Sem consentimento do responsável para registrar foto."
 ```
 
+### apagar_paciente (exceção: `security definer`)
+```sql
+apagar_paciente(p_paciente_id uuid) returns void
+```
+Só para cadastro feito por engano. Confere o escopo (`clinica_id` do JWT + `terapeuta_id = auth.uid()`, senão 42501) e recusa (P0001) se houver evolução, aplicação, objetivo ou sessão com presença informada. Apaga acompanhamentos, sessões (agendadas/canceladas), consentimentos, responsáveis e o paciente; rascunho cai em cascata. É `security definer` porque `authenticated` não tem DELETE nas tabelas clínicas. A auditoria registra cada delete (só ids e operação). Paciente com histórico: só alta.
+
 ## Storage
 - Bucket `aplicacao-foto`: privado, 5 MB, `image/jpeg, image/png, image/webp`.
 - Caminho: `{clinica_id}/{terapeuta_id}/{paciente_id}/{uuid}.jpg` (ids, sem nome de paciente).

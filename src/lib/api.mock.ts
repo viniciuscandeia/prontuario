@@ -350,6 +350,15 @@ export const apiMock: Api = {
       return id
     }),
   atualizarPaciente: (id, e) => q('atualizarPaciente', () => void Object.assign(pacientes.find((p) => p.id === id)!, e)),
+  apagarPaciente: (id) =>
+    q('apagarPaciente', () => {
+      const de = (x: { paciente_id: string }) => x.paciente_id === id
+      if (evolucoes.some(de) || aplicacoes.some(de) || objetivos.some(de) || sessoes.some((s) => de(s) && ['realizada', 'falta', 'falta_sem_aviso'].includes(s.status)))
+        erro('P0001', 'Este paciente já tem registro clínico (sessão com presença, evolução, avaliação ou objetivo) e não pode ser apagado. Use a alta.')
+      for (const l of [acompanhamentos, sessoes, consentimentos, responsaveis] as { paciente_id: string }[][])
+        for (let i = l.length - 1; i >= 0; i--) if (de(l[i]!)) l.splice(i, 1)
+      pacientes.splice(pacientes.findIndex((p) => p.id === id), 1)
+    }),
   atualizarResponsavel: (id, e) => q('atualizarResponsavel', () => void Object.assign(responsaveis.find((r) => r.id === id)!, e)),
   criarObjetivo: (pid, texto) => q('criarObjetivo', () => void objetivos.push(O(pid, texto, 'nao_iniciado', '2026-12-02'))),
   atualizarObjetivo: (id, status) =>

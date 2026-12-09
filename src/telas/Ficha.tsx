@@ -327,6 +327,7 @@ function DialogoSituacao({ p, fechar }: { p: Paciente; fechar: () => void }) {
           </Campo>
         )}
         {sit !== 'pausa' && <ErroCampo id="s-erro" erro={erro} />}
+        <ApagarPaciente p={p} />
         <div className="form-foot">
           <button type="button" className="btn btn-ghost" onClick={() => ref.current?.close()}>
             Cancelar
@@ -661,6 +662,54 @@ function Acompanhamentos({ p }: { p: Paciente }) {
         </Estado>
       </div>
     </section>
+  )
+}
+
+/** Só para cadastro feito por engano: o banco recusa se já houver registro clínico. Não se desfaz. */
+function ApagarPaciente({ p }: { p: Paciente }) {
+  const avisar = useAviso()
+  const navigate = useNavigate()
+  const ref = useRef<HTMLDialogElement>(null)
+  const apagar = useAcao(api.apagarPaciente, ['paciente', 'sessao', 'responsavel', 'consentimento', 'acompanhamento'])
+  const [erro, setErro] = useState('')
+  const confirmar = () =>
+    apagar.mutate([p.id], {
+      onSuccess: () => {
+        ref.current?.close()
+        navigate('/pacientes', { replace: true })
+        avisar(`Cadastro de ${primeiroNome(p.nome)} apagado.`)
+      },
+      onError: (err) => setErro(traduzirErro(err).mensagem),
+    })
+  return (
+    <>
+      <p className="meta m0">
+        Cadastro feito por engano?{' '}
+        <button type="button" className="btn btn-text" onClick={() => (setErro(''), ref.current?.showModal())}>
+          Apagar paciente
+        </button>
+      </p>
+      <dialog ref={ref} className="dlg" aria-labelledby="ap-t" aria-describedby="ap-d">
+        <div className="form">
+          <h2 className="h2" id="ap-t">
+            Apagar {p.nome}?
+          </h2>
+          <p id="ap-d" className="m0">
+            Some o cadastro, os responsáveis, as autorizações e as sessões agendadas. Não se desfaz. Só funciona se ainda não houver sessão com presença, evolução,
+            avaliação ou objetivo; nesse caso, use a alta.
+          </p>
+          <ErroCampo id="ap-e" erro={erro} />
+          <div className="form-foot">
+            <button type="button" className="btn btn-ghost" onClick={() => ref.current?.close()}>
+              Cancelar
+            </button>
+            <button type="button" className="btn btn-primary" disabled={apagar.isPending} onClick={confirmar}>
+              {apagar.isPending ? 'Apagando…' : 'Apagar'}
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </>
   )
 }
 

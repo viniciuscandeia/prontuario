@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 grant execute on all functions in schema extensions to authenticated;
-select plan(57);
+select plan(61);
 
 insert into public.clinica (id, nome) values ('c1000000-0000-4000-8000-000000000001', 'Clínica X');
 insert into public.convite (clinica_id, email, papel, criado_por) values
@@ -183,6 +183,15 @@ select is((select count(*)::int from private.auditoria a where to_jsonb(a)::text
   'auditoria não guarda valores');
 select results_eq($$select usuario_id, papel_bd from private.auditoria where tabela = 'paciente' and operacao = 'UPDATE'$$,
   $$values ('a1000000-0000-4000-8000-000000000001'::uuid, 'authenticated')$$, 'auditoria registra quem alterou e com que papel');
+
+-- apagar_paciente
+select set_config('t.novo', public.criar_paciente('Engano', null, 'e', 'q', 'R', 'mãe', '11999999999', 'v1', 'digital', true)::text, true);
+select count(*) from public.agendar_sessoes(p_paciente_id => current_setting('t.novo')::uuid, p_data => '2031-03-03', p_inicio => '08:00', p_quantidade => 2::smallint);
+select lives_ok(format('select public.apagar_paciente(%L)', current_setting('t.novo')), 'apaga paciente sem registro clínico');
+select is((select count(*)::int from public.paciente where id = current_setting('t.novo')::uuid)
+        + (select count(*)::int from public.sessao where paciente_id = current_setting('t.novo')::uuid), 0, 'paciente e sessões agendadas somem');
+select throws_ok($$select public.apagar_paciente('9a000000-0000-4000-8000-000000000001')$$, 'P0001', null, 'com registro clínico não apaga');
+select throws_ok($$select public.apagar_paciente('9a000000-0000-4000-8000-0000000000ff')$$, '42501', null, 'fora do escopo não apaga');
 
 select * from finish();
 rollback;

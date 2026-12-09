@@ -86,6 +86,7 @@ export interface Api {
 
   criarPaciente(e: CriarPacienteEntrada): Promise<Uuid>
   atualizarPaciente(id: Uuid, e: EdicaoPaciente): Promise<void>
+  apagarPaciente(id: Uuid): Promise<void>
   atualizarResponsavel(id: Uuid, e: EdicaoResponsavel): Promise<void>
   criarObjetivo(pacienteId: Uuid, texto: string): Promise<void>
   atualizarObjetivo(id: Uuid, status: StatusObjetivo): Promise<void>
@@ -223,6 +224,7 @@ const apiReal: Api = {
       }),
     ),
   atualizarPaciente: async (id, e) => void ok(await db.from('paciente').update(e).eq('id', id)),
+  apagarPaciente: async (id) => void ok(await db.rpc('apagar_paciente', { p_paciente_id: id })),
   atualizarResponsavel: async (id, e) => void ok(await db.from('responsavel').update(e).eq('id', id)),
   criarObjetivo: async (paciente_id, texto) => void ok(await db.from('objetivo').insert({ paciente_id, texto })),
   atualizarObjetivo: async (id, status) => void ok(await db.from('objetivo').update({ status }).eq('id', id)),

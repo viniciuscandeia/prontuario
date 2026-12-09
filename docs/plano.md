@@ -75,7 +75,7 @@ Convenções (atlas banco/04, 05):
 - NOT NULL como padrão.
 - `RESTRICT` em entidades independentes. `CASCADE` só em tabela de junção.
 - CHECK para conjuntos fixos.
-- Sem soft delete. A alta é estado do paciente.
+- Sem soft delete. A alta é estado do paciente. Exceção: `apagar_paciente` apaga cadastro feito por engano, só sem registro clínico.
 
 Tenancy e acesso:
 - Toda tabela clínica tem `clinica_id` **e `terapeuta_id`**, desnormalizados para que as políticas não usem subconsulta (atlas sec/12 r17).

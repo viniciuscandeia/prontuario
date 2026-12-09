@@ -360,6 +360,9 @@ isOneToOne: false
             "agendar_sessoes":
 { Args: { "p_data": string,"p_duracao_min"?: number,"p_inicio": string,"p_nota"?: string,"p_paciente_id": string,"p_quantidade"?: number,"p_frequencia"?: string,"p_tipo"?: string }; Returns: string[]
                            },
+"apagar_paciente":
+{ Args: { "p_paciente_id": string }; Returns: undefined
+                           },
 "criar_paciente":
 { Args: { "p_consent_canal": string,"p_consent_foto"?: boolean,"p_consent_versao": string,"p_escola": string,"p_nascimento": string,"p_nome": string,"p_queixa": string,"p_resp_nome": string,"p_resp_parentesco": string,"p_resp_telefone": string }; Returns: string
                            },
