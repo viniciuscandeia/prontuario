@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { FormEvolucao } from './contrato'
+import type { FormEvolucao, Frequencia } from './contrato'
 import { somarDias } from './datas'
 import {
+  datasDaSerie,
   diasSemEvolucao,
   editavel,
   evolucoesVigentes,
@@ -100,7 +101,7 @@ describe('evolução', () => {
 })
 
 describe('agendamento', () => {
-  const g = { paciente: 'p1', data: '2026-12-07', inicio: '14:00', duracao: 50, repetir: false, semanas: '4' }
+  const g = { paciente: 'p1', data: '2026-12-07', inicio: '14:00', duracao: 50, repeticao: '' as '' | Frequencia, quantidade: '4' }
   it('válido', () => expect(validarAgendamento(g)).toEqual({}))
   it('domingo não', () => expect(validarAgendamento({ ...g, data: '2026-12-06' }).data).toMatch(/Domingo/))
   it('fora de 08–20 contando a duração', () => {
@@ -108,10 +109,20 @@ describe('agendamento', () => {
     expect(validarAgendamento({ ...g, inicio: '19:30', duracao: 50 }).inicio).toBe('Use um horário entre 08:00 e 19:10.')
     expect(validarAgendamento({ ...g, inicio: '19:10', duracao: 50 }).inicio).toBeUndefined()
   })
-  it('repetir: 2 a 26 semanas', () => {
-    expect(validarAgendamento({ ...g, repetir: true, semanas: '1' }).semanas).toBeTruthy()
-    expect(validarAgendamento({ ...g, repetir: true, semanas: '27' }).semanas).toBeTruthy()
-    expect(validarAgendamento({ ...g, repetir: true, semanas: '26' }).semanas).toBeUndefined()
+  it('repetir: 2 a 26 sessões (mensal até 12)', () => {
+    expect(validarAgendamento({ ...g, repeticao: 'semanal', quantidade: '1' }).quantidade).toBeTruthy()
+    expect(validarAgendamento({ ...g, repeticao: 'semanal', quantidade: '27' }).quantidade).toBeTruthy()
+    expect(validarAgendamento({ ...g, repeticao: 'quinzenal', quantidade: '26' }).quantidade).toBeUndefined()
+    expect(validarAgendamento({ ...g, repeticao: 'mensal', quantidade: '13' }).quantidade).toBe('Use de 2 a 12 sessões.')
+    expect(validarAgendamento({ ...g, repeticao: 'mensal', quantidade: '12' }).quantidade).toBeUndefined()
+  })
+  it('série de datas', () => {
+    expect(datasDaSerie('2026-12-07', 'semanal', 3)).toEqual(['2026-12-07', '2026-12-14', '2026-12-21'])
+    expect(datasDaSerie('2026-12-28', 'quinzenal', 3)).toEqual(['2026-12-28', '2027-01-11', '2027-01-25'])
+    // 1ª segunda de cada mês, virando o ano
+    expect(datasDaSerie('2026-12-07', 'mensal', 3)).toEqual(['2026-12-07', '2027-01-04', '2027-02-01'])
+    // 5ª terça: meses com só 4 usam a última
+    expect(datasDaSerie('2030-07-30', 'mensal', 3)).toEqual(['2030-07-30', '2030-08-27', '2030-09-24'])
   })
 })
 

@@ -211,7 +211,7 @@ ex_sessao_sobreposta exclude using gist (terapeuta_id with =, periodo with &&) w
 ix (terapeuta_id, data)
 ```
 Front traduz erro `23P01` → "Já existe sessão nesse horário. Escolha outro horário."
-Recorrência v1: front cria N linhas ("repetir semanalmente por N semanas") via RPC `agendar_sessoes`.
+Recorrência: front cria N linhas via RPC `agendar_sessoes(..., p_quantidade, p_frequencia)`. Frequências: semanal (+7 d), quinzenal (+14 d), mensal (mesmo dia da semana e posição no mês; 5ª inexistente vira a última). Limite 26 sessões (12 se mensal).
 
 ### evolucao  *(escopo, filha de paciente)*
 ```sql

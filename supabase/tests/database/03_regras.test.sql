@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 grant execute on all functions in schema extensions to authenticated;
-select plan(55);
+select plan(57);
 
 insert into public.clinica (id, nome) values ('c1000000-0000-4000-8000-000000000001', 'Clínica X');
 insert into public.convite (clinica_id, email, papel, criado_por) values
@@ -60,17 +60,27 @@ select throws_ok($$delete from public.sessao where id = '5e000000-0000-4000-8000
 
 -- agendar_sessoes
 select is((select count(*)::int from public.agendar_sessoes(p_paciente_id => '9a000000-0000-4000-8000-000000000001',
-             p_data => '2030-02-04', p_inicio => '09:00', p_nota => 'recorrente', p_semanas => 3::smallint)),
+             p_data => '2030-02-04', p_inicio => '09:00', p_nota => 'recorrente', p_quantidade => 3::smallint)),
   3, 'agendar_sessoes cria N semanas');
 select is((select array_agg(data order by data) from public.sessao where nota = 'recorrente'),
   array['2030-02-04', '2030-02-11', '2030-02-18']::date[], 'semanas consecutivas no mesmo dia');
 select throws_ok($$select public.agendar_sessoes(p_paciente_id => '9a000000-0000-4000-8000-000000000002', p_data => '2030-01-28',
-                     p_inicio => '09:30', p_nota => 'conflito', p_semanas => 3::smallint)$$,
+                     p_inicio => '09:30', p_nota => 'conflito', p_quantidade => 3::smallint)$$,
   '23P01', null, 'agendar_sessoes falha inteira se uma semana sobrepõe');
 select is((select count(*)::int from public.sessao where nota = 'conflito'), 0, 'nenhuma sessão criada após o conflito');
 select throws_ok($$select public.agendar_sessoes(p_paciente_id => '9a000000-0000-4000-8000-000000000001', p_data => '2030-03-04',
-                     p_inicio => '09:00', p_semanas => 27::smallint)$$,
+                     p_inicio => '09:00', p_quantidade => 27::smallint)$$,
   'P0001', null, 'agendar_sessoes aceita só 1..26 semanas');
+
+select count(*) from public.agendar_sessoes(p_paciente_id => '9a000000-0000-4000-8000-000000000001',
+             p_data => '2030-05-06', p_inicio => '16:00', p_nota => 'quinz', p_quantidade => 3::smallint, p_frequencia => 'quinzenal');
+select is((select array_agg(data order by data) from public.sessao where nota = 'quinz'),
+  array['2030-05-06', '2030-05-20', '2030-06-03']::date[], 'quinzenal: +14 dias');
+-- 5ª terça de jul/2030 (30); ago tem só 4: usa a última (27); set: 24
+select count(*) from public.agendar_sessoes(p_paciente_id => '9a000000-0000-4000-8000-000000000001',
+             p_data => '2030-07-30', p_inicio => '17:00', p_nota => 'mensal', p_quantidade => 3::smallint, p_frequencia => 'mensal');
+select is((select array_agg(data order by data) from public.sessao where nota = 'mensal'),
+  array['2030-07-30', '2030-08-27', '2030-09-24']::date[], 'mensal: mesmo dia da semana, 5ª cai na última');
 
 -- -------------------------------------------------------------- evolução
 select throws_ok($$insert into public.evolucao (paciente_id, temas, risco) values ('9a000000-0000-4000-8000-000000000001', 't', 2)$$,

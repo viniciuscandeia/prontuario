@@ -6,10 +6,10 @@ import { Estado, Titulo } from '../componentes/Estados'
 import { Icone } from '../componentes/Icone'
 import { useAviso } from '../componentes/Toast'
 import { api } from '../lib/api'
-import type { Duracao, TipoAtendimento } from '../lib/contrato'
+import type { Duracao, Frequencia, TipoAtendimento } from '../lib/contrato'
 import { ddmm, hoje, segundaDe, somarDias } from '../lib/datas'
 import { nomeIdade, primeiroNome, usePacientes } from '../lib/dados'
-import { ORDEM_AGENDA, primeiroErro, traduzirErro, validarAgendamento, type CampoAgenda, type Erros } from '../lib/regras'
+import { maxSessoes, ORDEM_AGENDA, primeiroErro, traduzirErro, validarAgendamento, type CampoAgenda, type Erros } from '../lib/regras'
 import { Voltar } from './comum'
 
 export default function Agendar() {
@@ -25,8 +25,8 @@ export default function Agendar() {
     duracao: 50 as Duracao,
     tipo: 'crianca' as TipoAtendimento,
     nota: '',
-    repetir: false,
-    semanas: '4',
+    repeticao: '' as '' | Frequencia,
+    quantidade: '4',
   })
   const [erros, setErros] = useState<Erros<CampoAgenda | 'form'>>({})
   const [salvando, setSalvando] = useState(false)
@@ -46,11 +46,12 @@ export default function Agendar() {
       return
     }
     setSalvando(true)
-    const n = f.repetir ? Number(f.semanas) : 1
+    const n = f.repeticao ? Number(f.quantidade) : 1
     try {
       const ids = await api.agendarSessoes(
         { paciente_id: f.paciente, data: f.data, inicio: f.inicio, duracao_min: f.duracao, tipo: f.tipo, nota: f.nota.trim() || null },
         n,
+        f.repeticao || 'semanal',
       )
       await qc.invalidateQueries({ queryKey: ['sessao'] })
       navigate('/agenda', { state: { semana: segundaDe(f.data), sel: ids[0] } })
@@ -62,7 +63,7 @@ export default function Agendar() {
     } catch (err) {
       const t = traduzirErro(err)
       const campo = t.campo as CampoAgenda | undefined
-      const msg = t.campo === 'inicio' && n > 1 ? `${t.mensagem} Uma das ${n} semanas já tem sessão nesse horário; nenhuma foi criada.` : t.mensagem
+      const msg = t.campo === 'inicio' && n > 1 ? `${t.mensagem} Uma das ${n} datas já tem sessão nesse horário; nenhuma foi criada.` : t.mensagem
       if (campo && ORDEM_AGENDA.includes(campo)) {
         setErros({ [campo]: msg })
         focar('g-' + campo)
@@ -133,13 +134,24 @@ export default function Agendar() {
             </Campo>
             <fieldset className="field fieldset">
               <legend className="sr-only">Repetição</legend>
-              <label className="check">
-                <input type="checkbox" checked={f.repetir} onChange={(e) => mudar('repetir', e.target.checked)} />
-                <span>Repetir semanalmente, no mesmo dia e horário</span>
-              </label>
-              {f.repetir && (
-                <Campo id="g-semanas" rotulo="Por quantas semanas" dica="Contando esta. De 2 a 26. Se alguma semana já tiver sessão no horário, nenhuma é criada." erro={erros.semanas}>
-                  {(a) => <input {...a} className="input num" type="text" inputMode="numeric" value={f.semanas} onChange={(e) => mudar('semanas', e.target.value.replace(/\D/g, ''))} />}
+              <Campo id="g-repeticao" rotulo="Repetição" opcional>
+                {(a) => (
+                  <select {...a} className="input" value={f.repeticao} onChange={(e) => mudar('repeticao', e.target.value as '' | Frequencia)}>
+                    <option value="">Não repete</option>
+                    <option value="semanal">Toda semana, mesmo dia e horário</option>
+                    <option value="quinzenal">A cada 15 dias, mesmo dia e horário</option>
+                    <option value="mensal">Todo mês, mesmo dia da semana e horário</option>
+                  </select>
+                )}
+              </Campo>
+              {f.repeticao && (
+                <Campo
+                  id="g-quantidade"
+                  rotulo="Quantas sessões"
+                  dica={`Contando esta. De 2 a ${maxSessoes(f.repeticao)}. Se alguma data já tiver sessão no horário, nenhuma é criada.`}
+                  erro={erros.quantidade}
+                >
+                  {(a) => <input {...a} className="input num" type="text" inputMode="numeric" value={f.quantidade} onChange={(e) => mudar('quantidade', e.target.value.replace(/\D/g, ''))} />}
                 </Campo>
               )}
             </fieldset>
@@ -150,7 +162,7 @@ export default function Agendar() {
               </button>
               <button type="submit" className="btn btn-primary" disabled={salvando}>
                 <Icone nome="check" p />
-                {salvando ? 'Agendando…' : f.repetir && Number(f.semanas) > 1 ? `Agendar ${f.semanas} sessões` : 'Agendar sessão'}
+                {salvando ? 'Agendando…' : f.repeticao && Number(f.quantidade) > 1 ? `Agendar ${f.quantidade} sessões` : 'Agendar sessão'}
               </button>
             </div>
           </form>

@@ -172,7 +172,7 @@ Bootstrap:
    - presença e falta;
    - criar reaplicação e devolutiva;
    - consentimento no Novo paciente;
-   - "repetir semanalmente por N semanas";
+   - "repetir semanal, quinzenal ou mensal por N sessões";
    - tela Convidar.
 
 Cada tela cobre carregando, vazio, erro e parcial, em WCAG 2.2 AA.

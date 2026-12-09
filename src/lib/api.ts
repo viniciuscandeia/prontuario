@@ -12,6 +12,7 @@ import type {
   DataISO,
   Evolucao,
   FormEvolucao,
+  Frequencia,
   FrequenciaSemanal,
   Objetivo,
   Paciente,
@@ -93,7 +94,7 @@ export interface Api {
   atualizarEvolucao(id: Uuid, e: CamposEvolucao, objetivos: { incluir: Uuid[]; tirar: Uuid[] }): Promise<void>
   salvarRascunho(pacienteId: Uuid, conteudo: FormEvolucao): Promise<void>
   apagarRascunho(pacienteId: Uuid): Promise<void>
-  agendarSessoes(e: AgendarSessaoEntrada, semanas: number): Promise<Uuid[]>
+  agendarSessoes(e: AgendarSessaoEntrada, quantidade: number, frequencia: Frequencia): Promise<Uuid[]>
   atualizarSessao(id: Uuid, status: StatusSessao): Promise<void>
   registrarAplicacao(e: RegistrarAplicacaoEntrada): Promise<Uuid>
   /** Caminho {clinica}/{terapeuta}/{paciente}/{uuid}.jpg; o Storage recusa sem consentimento 'registro_foto' ativo. */
@@ -247,7 +248,7 @@ const apiReal: Api = {
         .upsert({ paciente_id, conteudo: conteudo as unknown as NonNullable<Json>, atualizado_em: new Date().toISOString() }, { onConflict: 'usuario_id,paciente_id' }),
     ),
   apagarRascunho: async (pacienteId) => void ok(await db.from('rascunho_evolucao').delete().eq('paciente_id', pacienteId)),
-  async agendarSessoes(e, semanas) {
+  async agendarSessoes(e, quantidade, frequencia) {
     const r = ok<unknown[]>(
       await db.rpc('agendar_sessoes', {
         p_paciente_id: e.paciente_id,
@@ -256,7 +257,8 @@ const apiReal: Api = {
         p_duracao_min: e.duracao_min,
         p_tipo: e.tipo,
         p_nota: omitir(e.nota),
-        p_semanas: semanas,
+        p_quantidade: quantidade,
+        p_frequencia: frequencia,
       }),
     )
     // setof uuid: PostgREST devolve os valores; aceita também [{ agendar_sessoes: id }].

@@ -22,7 +22,7 @@ import type {
 } from './contrato'
 import { agoraHHMM, diaDaSemana, diasEntre, hhmm, hoje, minutos, segundaDe, somarDias } from './datas'
 import { INSTRUMENTOS } from './instrumentos'
-import { editavel, ERRO_PRAZO } from './regras'
+import { datasDaSerie, editavel, ERRO_PRAZO } from './regras'
 
 const CLINICA = '00000000-0000-4000-8000-000000000001'
 const EU = '00000000-0000-4000-8000-0000000000aa'
@@ -377,11 +377,10 @@ export const apiMock: Api = {
   salvarRascunho: (pid, conteudo) =>
     q('salvarRascunho', () => void rascunhos.set(pid, { usuario_id: EU, clinica_id: CLINICA, paciente_id: pid, conteudo, atualizado_em: agoraISO() })),
   apagarRascunho: (pid) => q('apagarRascunho', () => void rascunhos.delete(pid)),
-  agendarSessoes: (e, semanas) =>
+  agendarSessoes: (e, quantidade, frequencia) =>
     q('agendarSessoes', () => {
       const novas: Sessao[] = []
-      for (let k = 0; k < semanas; k++) {
-        const data = somarDias(e.data, 7 * k)
+      for (const data of datasDaSerie(e.data, frequencia, quantidade)) {
         if (diaDaSemana(data) === 7) erro('23514', 'violates check constraint "ck_sessao_sem_domingo"')
         const ini = minutos(e.inicio)
         const choque = [...sessoes, ...novas].some(

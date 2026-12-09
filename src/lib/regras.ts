@@ -1,5 +1,5 @@
 // Regras puras (sem React, sem rede): validações, alertas do painel, guarda de rota e erros do banco.
-import type { CodigoInstrumento, DataISO, FormEvolucao, FrequenciaSemanal } from './contrato'
+import type { CodigoInstrumento, DataISO, FormEvolucao, Frequencia, FrequenciaSemanal } from './contrato'
 import { diaDaSemana, diasEntre, hhmm, minutos, segundaDe, somarDias } from './datas'
 import { INSTRUMENTOS } from './instrumentos'
 
@@ -115,10 +115,24 @@ export function validarEvolucao(f: FormEvolucao, hojeISO: DataISO) {
 export const H0 = 8
 export const H1 = 20
 
-export type CampoAgenda = 'paciente' | 'data' | 'inicio' | 'semanas'
-export const ORDEM_AGENDA: CampoAgenda[] = ['paciente', 'data', 'inicio', 'semanas']
+export type CampoAgenda = 'paciente' | 'data' | 'inicio' | 'quantidade'
+export const ORDEM_AGENDA: CampoAgenda[] = ['paciente', 'data', 'inicio', 'quantidade']
 
-export function validarAgendamento(f: { paciente: string; data: string; inicio: string; duracao: number; repetir: boolean; semanas: string }) {
+export const maxSessoes = (f: Frequencia) => (f === 'mensal' ? 12 : 26)
+
+/** Datas da série (espelha a RPC agendar_sessoes). Mensal: mesmo dia da semana e posição no mês; 5ª inexistente vira a última. */
+export function datasDaSerie(data: DataISO, freq: Frequencia, n: number): DataISO[] {
+  return Array.from({ length: n }, (_, k) => {
+    if (freq === 'semanal') return somarDias(data, 7 * k)
+    if (freq === 'quinzenal') return somarDias(data, 14 * k)
+    const [y, m, d] = data.split('-').map(Number) as [number, number, number]
+    const primeiro = new Date(Date.UTC(y, m - 1 + k, 1)).toISOString().slice(0, 10)
+    const cand = somarDias(primeiro, ((diaDaSemana(data) - diaDaSemana(primeiro) + 7) % 7) + 7 * Math.floor((d - 1) / 7))
+    return cand.slice(0, 7) === primeiro.slice(0, 7) ? cand : somarDias(cand, -7)
+  })
+}
+
+export function validarAgendamento(f: { paciente: string; data: string; inicio: string; duracao: number; repeticao: '' | Frequencia; quantidade: string }) {
   const e: Erros<CampoAgenda> = {}
   if (!f.paciente) e.paciente = 'Escolha o paciente.'
   if (!f.data) e.data = 'Informe a data.'
@@ -126,9 +140,10 @@ export function validarAgendamento(f: { paciente: string; data: string; inicio: 
   const ini = /^\d{2}:\d{2}$/.test(f.inicio) ? minutos(f.inicio) : NaN
   if (Number.isNaN(ini) || ini < H0 * 60 || ini + f.duracao > H1 * 60)
     e.inicio = `Use um horário entre ${hhmm(H0 * 60)} e ${hhmm(H1 * 60 - f.duracao)}.`
-  if (f.repetir) {
-    const n = Number(f.semanas)
-    if (!/^\d+$/.test(f.semanas.trim()) || n < 2 || n > 26) e.semanas = 'Use de 2 a 26 semanas.'
+  if (f.repeticao) {
+    const n = Number(f.quantidade)
+    const max = maxSessoes(f.repeticao)
+    if (!/^\d+$/.test(f.quantidade.trim()) || n < 2 || n > max) e.quantidade = `Use de 2 a ${max} sessões.`
   }
   return e
 }

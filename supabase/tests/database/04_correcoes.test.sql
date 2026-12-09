@@ -127,7 +127,7 @@ select throws_ok($$update public.objetivo set alcancado_em = '2000-01-01' where 
   '42501', null, 'alcancado_em não vem do cliente');
 select throws_ok($$update public.paciente set criado_em = '2000-01-01' where id = '9a000000-0000-4000-8000-000000000001'$$,
   '42501', null, 'criado_em não vem do cliente');
-select lives_ok($$select public.agendar_sessoes(p_paciente_id => '9a000000-0000-4000-8000-000000000001', p_data => '2030-01-08', p_inicio => '10:00', p_semanas => 2::smallint)$$,
+select lives_ok($$select public.agendar_sessoes(p_paciente_id => '9a000000-0000-4000-8000-000000000001', p_data => '2030-01-08', p_inicio => '10:00', p_quantidade => 2::smallint)$$,
   'agendarSessoes');
 select lives_ok($$update public.sessao set status = 'falta' where data = '2030-01-08'$$, 'atualizarSessao');
 select lives_ok($$insert into public.acompanhamento (paciente_id, tipo, instrumento_codigo, previsto_para, descricao)

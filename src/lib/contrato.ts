@@ -62,6 +62,8 @@ export interface CriarPacienteEntrada {
   consentimento: { versao_texto: string; canal: CanalConsentimento; foto: boolean }
 }
 
+export type Frequencia = 'semanal' | 'quinzenal' | 'mensal'
+
 export interface AgendarSessaoEntrada {
   paciente_id: Uuid
   data: DataISO
