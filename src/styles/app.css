@@ -349,7 +349,7 @@ section.mobile-only{flex-direction:column}
 .app h1[tabindex]:focus:not(:focus-visible){outline:none}
 .app .btn-tonal{background:var(--soft);color:var(--accent);border-color:transparent}
 .btn-tonal:hover{background:color-mix(in oklab,var(--soft),var(--accent) 12%)}
-.app .choice,.app .day-chip,.app .slot,.app .p-row,.app .nav-item,.app .tab,.app .wk-ev,.app .opt .choice{
+.app .choice,.app .day-chip,.app .slot,.app .p-row,.app .wk-ev,.app .opt .choice{
   transition:background-color var(--dur-1) var(--ease),border-color var(--dur-1) var(--ease),color var(--dur-1) var(--ease)}
 .app .day-chip:not([aria-pressed="true"]):active,.app .slot:not([aria-pressed="true"]):active,.app .p-row:active,.app .tab:active,.app .choice:not([aria-pressed="true"]):active{background:var(--surface-2)}
 .p-list li:first-child .p-row{border-radius:13px 13px 0 0}
